@@ -44,3 +44,14 @@ Baseline coverage per species:
   Delete each one only if nothing references it
   (`reforestation_record.tree_id`, `species_category.species_id`).
   On 2026-11-28 none of them had references. Re-check before deleting.
+
+## Pending: Step 3 FAQ / tour update
+
+- The Purpose filter now shows **Fuel wood** (14 species) beside Timber
+  and Agroforestry, once `load_species_categories --apply` is run.
+  Update the Purpose filter FAQ and the tour text to list it. Bamboo is
+  defined but hidden until a bamboo species is tagged.
+- The 4 mangroves are tagged (researcher-assigned) Agroforestry only
+  (Nypa) or Fuel wood only (Api-api, Bakawan Babae, Bakawan Lalake),
+  applied with `load_species_categories --sync --apply`. The hard filter
+  removes them for non-tidal barangays, so they never appear inland.

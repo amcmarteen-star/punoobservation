@@ -47,7 +47,7 @@ from app.models import Location, SpeciesCategory, TreeSpecie
 # (scripts/tools/load_species_categories.py) all read this list. Adding
 # Fuel wood or Bamboo later is one line here, then tagging species in
 # the CSV.
-SPECIES_CATEGORIES = ["Timber", "Agroforestry"]
+SPECIES_CATEGORIES = ["Timber", "Agroforestry", "Fuel wood", "Bamboo"]
 
 # The default: every reference species, exactly as before the filter.
 PURPOSE_ALL = "all"

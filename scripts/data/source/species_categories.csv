@@ -1,65 +1,73 @@
-scientific_name,category
-Afzelia rhomboidea,
-Agathis philippinensis,
-Albizia acle,
-Aleurites moluccanus,
-Alnus nepalensis,
-Alstonia macrophylla,
-Anacardium occidentale,
-Anisoptera thurifera,
-Annona muricata,
-Annona squamosa,
-Antidesma bunius,
-Artocarpus heterophyllus,
-Avicennia marina,
-Bambusa blumeana var. luzonensis,
-Calophyllum inophyllum,
-Cananga odorata,
-Canarium ovatum,
-Casuarina equisetifolia,
-Coffea canephora / arabica,
-Dillenia philippinensis,
-Diospyros blancoi,
-Dipterocarpus gracilis,
-Dipterocarpus grandiflorus,
-Dipterocarpus validus,
-Eucalyptus deglupta,
-Eucalyptus spp. (grandis/tereticornis),
-Gliricidia sepium,
-Gmelina arborea,
-Gymnostoma rumphianum,
-Hopea acuminata,
-Hopea foxworthyi,
-Hopea plagata,
-Intsia bijuga,
-Koordersiodendron pinnatum,
-Lagerstroemia speciosa,
-Mangifera indica,
-Nypa fruticans,
-Parashorea malaanonan,
-Petersianthus quadrialatus,
-Pinus kesiya,
-Pinus merkusii,
-Pterocarpus indicus,
-Rhizophora apiculata,
-Rhizophora mucronata,
-Samanea saman,
-Sandoricum koetjape,
-Shorea almon,
-Shorea contorta,
-Shorea falciferoides,
-Shorea gisok,
-Shorea guiso,
-Shorea negrosensis,
-Shorea palosapis,
-Shorea polysperma,
-Sindora supa,
-Swietenia macrophylla,
-Syzygium cumini,
-Tamarindus indica,
-Terminalia catappa,
-Terminalia microcarpa,
-Vatica mangachapoi,
-Vitex parviflora,
-Wrightia pubescens,
-Xanthostemon verdugonianus,
+scientific_name,category,category_source
+Shorea falciferoides,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea gisok,Timber,Compiled (Philippine_Tree_Database.csv)
+Hopea plagata,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea guiso,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea polysperma,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea negrosensis,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea contorta,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea almon,Timber,Compiled (Philippine_Tree_Database.csv)
+Parashorea malaanonan,Timber,Compiled (Philippine_Tree_Database.csv)
+Shorea palosapis,Timber,Compiled (Philippine_Tree_Database.csv)
+Dipterocarpus grandiflorus,Timber,Compiled (Philippine_Tree_Database.csv)
+Dipterocarpus gracilis,Timber,Compiled (Philippine_Tree_Database.csv)
+Dipterocarpus validus,Timber,Compiled (Philippine_Tree_Database.csv)
+Hopea acuminata,Timber,Compiled (Philippine_Tree_Database.csv)
+Vatica mangachapoi,Timber,Compiled (Philippine_Tree_Database.csv)
+Anisoptera thurifera,Timber,Compiled (Philippine_Tree_Database.csv)
+Pterocarpus indicus,Timber,Compiled (Philippine_Tree_Database.csv)
+Pterocarpus indicus,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Intsia bijuga,Timber,Compiled (Philippine_Tree_Database.csv)
+Vitex parviflora,Timber,Compiled (Philippine_Tree_Database.csv)
+Diospyros blancoi,Timber,Compiled (Philippine_Tree_Database.csv)
+Afzelia rhomboidea,Timber,Compiled (Philippine_Tree_Database.csv)
+Albizia acle,Timber,Compiled (Philippine_Tree_Database.csv)
+Lagerstroemia speciosa,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Lagerstroemia speciosa,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Dillenia philippinensis,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Petersianthus quadrialatus,Timber,Compiled (Philippine_Tree_Database.csv)
+Sindora supa,Timber,Compiled (Philippine_Tree_Database.csv)
+Xanthostemon verdugonianus,Timber,Compiled (Philippine_Tree_Database.csv)
+Wrightia pubescens,Timber,Compiled (Philippine_Tree_Database.csv)
+Koordersiodendron pinnatum,Timber,Compiled (Philippine_Tree_Database.csv)
+Hopea foxworthyi,Timber,Compiled (Philippine_Tree_Database.csv)
+Agathis philippinensis,Timber,Compiled (Philippine_Tree_Database.csv)
+Pinus kesiya,Timber,Compiled (Philippine_Tree_Database.csv)
+Pinus kesiya,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Pinus merkusii,Timber,Compiled (Philippine_Tree_Database.csv)
+Pinus merkusii,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Gymnostoma rumphianum,Timber,Compiled (Philippine_Tree_Database.csv)
+Gymnostoma rumphianum,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Alnus nepalensis,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Alnus nepalensis,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Casuarina equisetifolia,Timber,Compiled (Philippine_Tree_Database.csv)
+Casuarina equisetifolia,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Calophyllum inophyllum,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Calophyllum inophyllum,Timber,Compiled (Philippine_Tree_Database.csv)
+Rhizophora mucronata,Fuel wood,Researcher-assigned
+Rhizophora apiculata,Fuel wood,Researcher-assigned
+Avicennia marina,Fuel wood,Researcher-assigned
+Nypa fruticans,Agroforestry,Researcher-assigned
+Terminalia catappa,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Terminalia catappa,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Canarium ovatum,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Mangifera indica,Agroforestry,Researcher-assigned
+Artocarpus heterophyllus,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Sandoricum koetjape,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Syzygium cumini,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Annona muricata,Agroforestry,Researcher-assigned
+Annona squamosa,Agroforestry,Researcher-assigned
+Antidesma bunius,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Anacardium occidentale,Agroforestry,Researcher-assigned
+Cananga odorata,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Aleurites moluccanus,Agroforestry,Compiled (Philippine_Tree_Database.csv)
+Aleurites moluccanus,Fuel wood,Compiled (Philippine_Tree_Database.csv)
+Swietenia macrophylla,Timber,Researcher-assigned
+Gmelina arborea,Timber,Researcher-assigned
+Gmelina arborea,Fuel wood,Researcher-assigned
+Eucalyptus deglupta,Timber,Researcher-assigned
+Eucalyptus deglupta,Fuel wood,Researcher-assigned
+Samanea saman,Agroforestry,Researcher-assigned
+Samanea saman,Timber,Researcher-assigned
+Gliricidia sepium,Agroforestry,Researcher-assigned
+Gliricidia sepium,Fuel wood,Researcher-assigned
