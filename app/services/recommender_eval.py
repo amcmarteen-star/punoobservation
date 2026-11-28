@@ -53,8 +53,10 @@ from app.services.recommender import (
     FEATURES,
     SALINITY_LABELS,
     cosine_similarity,
+    fails_hard_constraint,
     get_scale_bounds,
     is_within_ranges,
+    salinity_fails,
     site_vector,
     species_vector,
 )
@@ -188,8 +190,11 @@ def evaluate_corpus(locations, species_list, top_k=DEFAULT_TOP_K,
         ranked = []
         relevant = set()
         for sp in species_list:
-            score, _ = cosine_similarity(sv, profiles[sp.tree_id])
-            ranked.append((score, sp.tree_id))
+            # same hard filter as recommend_for_location, so the
+            # evaluation ranks exactly what the interface shows
+            if not fails_hard_constraint(loc, sp):
+                score, _ = cosine_similarity(sv, profiles[sp.tree_id])
+                ranked.append((score, sp.tree_id))
             if is_within_ranges(loc, sp):
                 relevant.add(sp.tree_id)
 
@@ -410,9 +415,9 @@ def feature_breakdown(location, species, bounds=None):
             )
             if (species.salinity_requirement is not None
                     and location.coastal_exposure is not None):
-                # a species needing salt cannot grow where there is none
-                row["in_range"] = (
-                    species.salinity_requirement <= location.coastal_exposure
+                # the same rule as the filter and the relevance label
+                row["in_range"] = not salinity_fails(
+                    species.salinity_requirement, location.coastal_exposure
                 )
             else:
                 row["in_range"] = None

@@ -1,0 +1,59 @@
+﻿No.,Common name,Scientific name,Assigned soil texture class(es),Soil source,Source soil description,Assessment,Note
+1,Yakal-yamban,Shorea falciferoides,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+2,Yakal-gisok,Shorea gisok,"clay loam,silty clay loam",Compiled (unverified),—,No source description,
+3,Yakal-saplungan,Hopea plagata,clay loam,Compiled (unverified),—,No source description,
+4,Guijo,Shorea guiso,"clay loam,silty clay loam",Compiled (unverified),—,No source description,
+5,Tangile,Shorea polysperma,"sandy loam,silt loam,clay loam",Compiled (unverified),—,No source description,
+6,Red Lauan,Shorea negrosensis,"clay loam,sandy loam",ICRAF,—,No source description,
+7,White Lauan,Shorea contorta,"sandy loam,silt loam,clay loam",Compiled (unverified),—,No source description,
+8,Almon,Shorea almon,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+9,Bagtikan,Parashorea malaanonan,"sandy loam,silt loam,clay loam",Compiled (unverified),—,No source description,
+10,Mayapis,Shorea palosapis,"clay loam,silt loam",Compiled (unverified),—,No source description,
+11,Apitong,Dipterocarpus grandiflorus,"clay loam,silty clay loam",ICRAF,"Many soil types; best in deep, well-drained, loamy clay soils of volcanic origin.",Match,
+12,Panau,Dipterocarpus gracilis,"clay loam,sandy loam",FAO EcoCrop,—,No source description,
+13,Hagakhak,Dipterocarpus validus,"silt loam,clay loam",Compiled (unverified),—,No source description,
+14,Manggachapui,Hopea acuminata,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+15,Narig,Vatica mangachapoi,"sandy loam,clay loam",Compiled (unverified),—,No source description,
+16,Palosapis,Anisoptera thurifera,"clay loam,silty clay loam",Compiled (unverified),—,No source description,
+17,Narra,Pterocarpus indicus,"sandy loam,clay loam",ICRAF,Commonly found on sandy or clay loams with neutral or slightly acid reaction.,Match,
+18,Ipil,Intsia bijuga,"sandy loam,sand",FAO EcoCrop,—,No source description,
+19,Molave,Vitex parviflora,clay loam,ICRAF,Tolerates a wide range of soils but occurs mostly on dry limestone soils.,No texture in source,"Source names limestone, not a texture."
+20,Kamagong,Diospyros blancoi,"clay loam,silt loam",Compiled (unverified),—,No source description,
+21,Tindalo,Afzelia rhomboidea,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+22,Acle,Albizia acle,"sandy loam,clay loam",Compiled (unverified),—,No source description,
+23,Banaba,Lagerstroemia speciosa,"silt loam,clay loam",ICRAF,Requires fairly fertile soils.,No texture in source,Source gives fertility only.
+24,Katmon,Dillenia philippinensis,"clay loam,silt loam",Compiled (unverified),—,No source description,
+25,Toog,Petersianthus quadrialatus,"clay loam,silt loam",Compiled (unverified),—,No source description,
+26,Supa,Sindora supa,clay loam,Compiled (unverified),—,No source description,
+27,Mangkono,Xanthostemon verdugonianus,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+28,Lanete,Wrightia pubescens,"sandy loam,clay loam",Compiled (unverified),—,No source description,
+29,Amugis,Koordersiodendron pinnatum,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+30,Dalingdingan,Hopea foxworthyi,"clay loam,sandy loam",Compiled (unverified),—,No source description,
+31,Almaciga,Agathis philippinensis,"sandy loam,clay loam",ICRAF,"Light, medium, heavy, freely draining, acidic soils; tolerates shallow, infertile soils.",Narrower than source,"Source accepts light, medium and heavy soils."
+32,Benguet Pine,Pinus kesiya,"sandy loam,sand",FAO EcoCrop,—,No source description,
+33,Mindoro Pine,Pinus merkusii,"sandy loam,sand",FAO EcoCrop,—,No source description,
+34,Agoho del Monte,Gymnostoma rumphianum,"sandy loam,sand",Compiled (unverified),—,No source description,
+35,Alnus,Alnus nepalensis,"sand,sandy loam",ICRAF,"Moist, well-drained soils (loam, loamy sand gravel, sand, clay); not waterlogged; poor on dry exposed ridgetops.",Narrower than source,Source also lists clay.
+36,Agoho,Casuarina equisetifolia,"sand,sandy loam",ICRAF,"Well-drained, coarse textured, principally sands and sand loams; intolerant of prolonged waterlogging.",Match (revised),Sandy loam added per source.
+37,Bitaog,Calophyllum inophyllum,sand,ICRAF,Grows best on deep soil near the coast; will thrive on pure sand.,Match,
+38,Bakawan Babae,Rhizophora mucronata,"silt loam,silty clay loam",FAO EcoCrop,—,No source description,
+39,Bakawan Lalake,Rhizophora apiculata,"silt loam,silty clay loam",Compiled (unverified),—,No source description,
+40,Api-api,Avicennia marina,"silt loam,silty clay loam",FAO EcoCrop,—,No source description,
+41,Nypa,Nypa fruticans,"silt loam,silty clay loam",FAO EcoCrop,—,No source description,
+42,Talisay,Terminalia catappa,"sand,sandy loam",ICRAF,"Greatest concentration on sands and loamy sands; also silts, loam, clays; needs drainage on clay.",Match (narrower),"Source also lists silts, loams and clays."
+43,Pili,Canarium ovatum,"clay loam,sandy loam",ICRAF,"Light and heavy soils; prefers deep, fertile, well-drained soil.",Match,
+44,Mangga,Mangifera indica,"sandy loam,silt loam,clay loam",FAO EcoCrop,"medium/light texture, well drained, pH 5.5-7.5 optimal",Match,
+45,Lanka,Artocarpus heterophyllus,"sandy loam,silt loam,clay loam",ICRAF,"Deep, alluvial, sandy-loam or clay loam soils of medium fertility, good drainage, pH 5-7.5.",Match (broader),Silt loam not named in source.
+46,Santol,Sandoricum koetjape,"sandy loam,silt loam,clay loam",ICRAF,Prefers podzolic soils in both perhumid and seasonal climates.,No texture in source,"Source names podzolic soils, not a texture."
+47,Duhat,Syzygium cumini,"silt loam,clay loam,sandy loam",ICRAF,"Great variety of soils; commonly deep, rich, well-drained soils.",Match,
+48,Guyabano,Annona muricata,"sandy loam,clay loam",ICRAF,"Prefers loose, fairly rich, deep loams with a pH range of 5.5-6.5.",Match (revised),Silty clay loam removed.
+49,Atis,Annona squamosa,"sandy loam,sand,silt loam",ICRAF,"Tolerates a wide variety of soils; prefers loose, sandy loams.",Match,
+50,Bignai,Antidesma bunius,"sandy loam,silt loam,clay loam,sand,silty clay loam",FAO EcoCrop,—,No source description,
+51,Kasuy,Anacardium occidentale,"sandy loam,sand",ICRAF,"Prefers deep, fertile, sandy soils; grows on most soils except pure clays or impermeable, poorly drained or periodically flooded soils.",Match,
+52,Ilang-ilang,Cananga odorata,"sandy loam,silt loam,clay loam",ICRAF,Well-drained light soils pH 4.5-8; prefers fertile sandy loam and rich volcanic soils.,Match (revised),Sandy loam added per source; silt loam and clay loam kept because both NGP sites are on Annam clay loam.
+53,Lumbang,Aleurites moluccanus,"sandy loam,silt loam,clay loam",ICRAF,pH 5-8 ideal.,No texture in source,Source gives pH only.
+54,Mahogany,Swietenia macrophylla,"clay loam,silty clay loam",ICRAF,Grows best on well-drained sites with medium to heavy soils.,Match,
+55,Gmelina,Gmelina arborea,"sandy loam,silt loam",ICRAF,"Preference for moist, fertile, freely drained soils; acid soils, calcareous soils and laterite soils.",No texture in source,"Source names acid, calcareous and laterite soils."
+56,Bagras,Eucalyptus deglupta,"sandy loam,silt loam",ICRAF,"Coarse sands, loamy, volcanic ash, limestone soils (pH 6-7.5); best on deep, moderately fertile, well-drained sandy alluvial loams.",Match,
+57,Rain Tree (Acacia),Samanea saman,"sandy loam,silt loam,clay loam,sand,silty clay loam",ICRAF,Neutral to moderately acid soils (pH down to 4.6); light or heavy soils; tolerates infertile or waterlogged conditions.,Match,
+58,Kakawate,Gliricidia sepium,"sandy loam,silt loam,clay loam,sand,silty clay loam",ICRAF,Ranging from pure sand to deep alluvial lake-bed deposits; mostly acidic (pH 4.5-6.2); will not tolerate very acidic soils.,Match,

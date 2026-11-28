@@ -95,7 +95,10 @@ SALINITY = {
     # 1 = tolerates coastal conditions
     "Ipil":           1,   # "Coastal soils, coralline sands, highly salt tolerant"
     "Talisay":        1,   # "Sandy coastlines, high wind and soil salinity"
-    "Apitong":        1,   # "well-drained sedimentary clays or coastal edges"
+
+    # 0 = inland. Was 1 from the old compiled text ("coastal edges"); the
+    # ICRAF sheet (Dipterocarpus_grandiflorus.PDF) never mentions coast.
+    "Apitong":        0,
 }
 
 
@@ -110,6 +113,10 @@ SALINITY = {
 # Some entries name no texture at all.
 #
 # The mapping below was written by hand from those descriptions.
+#
+# Texture classes assigned by researchers from ICRAF/FAO EcoCrop soil
+# descriptions; see docs/appendix_soil.csv. 34 species use compiled
+# assignments.
 #
 # THIS IS AN INTERPRETATION, NOT A PUBLISHED FACT.
 # Have an adviser or CENRO forester review it.
@@ -164,7 +171,7 @@ SOIL_MAP = {
     "Alnus":              "sand,sandy loam",
 
     # --- coastal ---
-    "Agoho":              "sand",
+    "Agoho":              "sand,sandy loam",
     "Bitaog":             "sand",
     "Bakawan Babae":      "silt loam,silty clay loam",
     "Bakawan Lalake":     "silt loam,silty clay loam",
@@ -178,7 +185,7 @@ SOIL_MAP = {
     "Lanka":              LOAMS,
     "Santol":             LOAMS,
     "Duhat":              "silt loam,clay loam,sandy loam",
-    "Guyabano":           "sandy loam,clay loam,silty clay loam",
+    "Guyabano":           "sandy loam,clay loam",
     "Atis":               "sandy loam,sand,silt loam",
     "Bignai":             ALL_TEX,
     "Kasuy":              LIGHT,
@@ -186,7 +193,7 @@ SOIL_MAP = {
     "Katmon":             "clay loam,silt loam",
 
     # --- plantation and utility ---
-    "Ilang-ilang":        "silt loam,clay loam",
+    "Ilang-ilang":        "sandy loam,silt loam,clay loam",
     "Lumbang":            LOAMS,
     "Mahogany":           HEAVY,
     "Gmelina":            "sandy loam,silt loam",
@@ -440,7 +447,8 @@ def report():
     )
     for val, n in sorted(rows, key=lambda x: (x[0] is None, x[0])):
         print(f"  {val} ({LABELS.get(val, 'unset')}){'':<10} {n}")
-    print("  All 0 is expected. Districts 5 and 6 are inland.")
+    print("  Districts 5 and 6 should be all 0 (inland). Low-lying and")
+    print("  tidal barangays exist elsewhere in the province; that is expected.")
 
     print()
     print("Barangay soil textures:")

@@ -269,6 +269,35 @@ def cosine_similarity(vec_a, vec_b):
 # Step 5 - rank
 # ----------------------------------------------------------------------
 
+TIDAL = 3   # salinity level: needs tidal saltwater (mangroves)
+
+
+def fails_hard_constraint(location, species):
+    """
+    True when the species cannot grow at the barangay at all.
+
+    Only tidal species (salinity 3, the mangroves) are filtered, and only
+    where the barangay is not tidal. Coastal specialists (2) and
+    salt-tolerant species (1) stay in the list; the ranking handles them.
+    Missing data never filters a species.
+    """
+    return salinity_fails(species.salinity_requirement,
+                          location.coastal_exposure)
+
+
+def salinity_fails(requirement, exposure):
+    """
+    The one salinity rule, shared by the filter (fails_hard_constraint),
+    the relevance label (is_within_ranges) and the species detail panel.
+
+    Fails only a tidal species (3) at a barangay that is not tidal.
+    Levels 1-2 mean salt-TOLERANT, not salt-needing, so they pass
+    inland. Missing data never fails.
+    """
+    return (requirement is not None and exposure is not None
+            and requirement >= TIDAL and exposure < requirement)
+
+
 def reference_species(purpose=PURPOSE_ALL):
     """The reference species recommend_for_location scores for purpose."""
     check_purpose(purpose)
@@ -317,6 +346,10 @@ def recommend_for_location(location, top_k=5, purpose=PURPOSE_ALL,
 
     results = []
     for sp in species_list:
+        # A hard constraint removes the species outright, so it can
+        # never reach the top 5 or the request-form suggestions.
+        if fails_hard_constraint(location, sp):
+            continue
         if profiles is not None:
             pv = profiles[sp.tree_id]
         else:
@@ -396,9 +429,10 @@ def is_within_ranges(location, species):
     Ranges that are not published are skipped rather than failed, so a
     species is not penalised for incomplete source data.
 
-    Salinity is treated as a hard mismatch: a species requiring tidal
-    saltwater is never 'within range' for an inland barangay, regardless
-    of how well its climate ranges fit.
+    Salinity is treated as a hard mismatch only for tidal species
+    (level 3): they are never 'within range' for a non-tidal barangay,
+    however well the climate fits. Levels 1-2 (salt-tolerant) pass
+    inland. See salinity_fails().
     """
     checks = [
         (location.annual_rainfall_mm, species.min_rainfall_mm, species.max_rainfall_mm),
@@ -428,8 +462,9 @@ def is_within_ranges(location, species):
     if (species.salinity_requirement is not None
             and location.coastal_exposure is not None):
         tested += 1
-        # a species needing salt cannot grow where there is none
-        if species.salinity_requirement > location.coastal_exposure:
+        # only a tidal species fails, at a non-tidal barangay
+        if salinity_fails(species.salinity_requirement,
+                          location.coastal_exposure):
             return False
 
     return tested > 0

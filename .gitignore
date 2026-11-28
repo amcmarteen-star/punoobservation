@@ -23,6 +23,13 @@ scripts/data/generated/*.log
 # Database backups. They hold user data and password hashes, so they
 # stay on the machine that made them.
 *.sql
+*.dump
+
+# Local backups of the species spreadsheet, made before each re-seed.
+*.backup-*.xlsx
+
+# Output of scripts/tools/reseed.ps1.
+reseed_log_*.txt
 
 # A second local copy of the project, kept on this machine only.
 /punoobservation/
