@@ -65,6 +65,16 @@
 </div>
 {% endif %}
 
+{% if revisit_needed %}
+<div class="um-alert um-alert-warning mb-3" role="status">
+  <strong>Revisit needed.</strong>
+  The CENRO sent the latest visit back to the field. It stays on record below.
+  {% for v in visits|sort(attribute='visit_id', reverse=true) if v.status == 'Revisit requested' and v.review_note %}
+  {% if loop.first %}<p class="mb-0 mt-2"><strong>Reason:</strong> {{ v.review_note }}</p>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if my_assignment %}
 <div class="um-panel">
   <div class="sv-mine">
@@ -232,7 +242,7 @@
           <td data-label="Officer">{{ v.officer.username if v.officer else '—' }}</td>
           <td data-label="Boundary" class="num-cell">{% if v.captured_area_ha %}{{ v.captured_area_ha }} ha{% else %}&mdash;{% endif %}</td>
           <td data-label="Planted" class="num-cell">{% if v.seedlings_planted %}{{ "{:,}".format(v.seedlings_planted) }}{% else %}&mdash;{% endif %}</td>
-          <td data-label="Status"><span class="um-status st-{{ v.status|lower }}">{{ v.status }}</span></td>
+          <td data-label="Status"><span class="um-status st-{{ v.status|lower|replace('revisit requested', 'revisit') }}">{{ v.status }}</span></td>
           <td data-label="Publication">{{ v.publication_status if v.publication_status != 'Not Applicable' else '—' }}</td>
           <td><a href="{{ url_for('visits.visit_detail', visit_id=v.visit_id) }}" class="um-btn-ghost">View</a></td>
         </tr>

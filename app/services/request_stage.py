@@ -17,6 +17,8 @@ who may do it, and the caller commits.
     Submitted             --review-->   Under Review
     Submitted / Under Review --approve--> Approved
     Submitted / Under Review --reject--->  Rejected     (note required)
+    Pending Org Approval / Returned --member leaves--> Cancelled
+                                        (withdrawn; forwarded ones stay)
 
 The stored value 'Submitted' is kept as it is. The screens call it
 "Pending CENRO".
@@ -28,10 +30,14 @@ SUBMITTED = 'Submitted'
 UNDER_REVIEW = 'Under Review'
 APPROVED = 'Approved'
 REJECTED = 'Rejected'
+WITHDRAWN = 'Cancelled'
 
 # What the CENRO can act on, and what it may only read.
 CENRO_ACTIONABLE = (SUBMITTED, UNDER_REVIEW)
 AT_ORGANIZATION = (ORG_PENDING, RETURNED)
+
+# Closed: no one acts on these any more. Cancelled is never pending.
+CLOSED = (APPROVED, REJECTED, WITHDRAWN)
 
 # The statuses a CENRO may set. Submitted is not one of them.
 CENRO_TARGETS = (UNDER_REVIEW, APPROVED, REJECTED)
@@ -160,6 +166,9 @@ def cenro_problem(req, new_status):
     if req.status in AT_ORGANIZATION:
         return ("This request is still with the organization. You can read "
                 "it, but only the organization can act on it now.")
+    if req.status == WITHDRAWN:
+        return ("This request was withdrawn (the member left the "
+                "organization), so its status can no longer change.")
     if new_status == req.status:
         return f"This request is already {request_label(req.status)}."
     if req.status == REJECTED:

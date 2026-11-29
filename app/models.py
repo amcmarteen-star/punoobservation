@@ -472,7 +472,8 @@ class SiteVisit(db.Model):
     captured_area_ha = db.Column(db.Float, nullable=True)
     area_difference_pct = db.Column(db.Float, nullable=True)
 
-    # Pending | Approved | Rejected, set by the site's CENRO
+    # Pending | Approved | Revisit requested, set by the site's CENRO.
+    # (Older 'Rejected' rows: scripts/tools/normalize_visit_status.py.)
     status = db.Column(db.String(30), nullable=False, default='Pending')
     review_note = db.Column(db.Text, nullable=True)
     reviewed_by = db.Column(db.Integer, db.ForeignKey('users.user_id'), nullable=True)
@@ -521,7 +522,8 @@ class VisitAssignment(db.Model):
     Open       waiting for the officer
     Done       the officer recorded visit_id
     Cancelled  the admin withdrew it, or the site was closed
-    A rejected visit reopens its assignment, so the officer can redo it.
+    A revisit request reopens its assignment (optionally for another
+    officer), so the visit is recorded again; the sent-back visit stays.
     """
     __tablename__ = 'visit_assignment'
 

@@ -5,6 +5,7 @@ from app.models import User, Location, Organization, Site, TreeSpecie, Reforesta
 from app.utils.decorators import admin_required, superadmin_required
 from app.utils.audit import log_action
 from app.services.request_stage import AT_ORGANIZATION, cenro_problem
+from app.services.notify import active_leader_ids, notify
 from app.services.request_timeline import build_timeline
 import pandas as pd
 from datetime import datetime as dt
@@ -623,6 +624,7 @@ EXPORT_REQUEST_STATUSES = {
     'Pending': ('Submitted', 'Under Review'),
     'Approved': ('Approved',),
     'Rejected': ('Rejected',),
+    'Cancelled': ('Cancelled',),
 }
 
 
@@ -646,7 +648,8 @@ def export_sites_excel():
       year            contract years to keep, 'none' for sites without
                       one (repeated). Applies to sites and their reports.
       municipality    one municipality inside the user's scope
-      request_status  Pending, Approved or Rejected; anything else is all
+      request_status  Pending, Approved, Rejected or Cancelled; anything
+                      else is all
     """
     back = redirect(url_for('dashboard.Reforestation_sites'))
     args = request.args
@@ -955,7 +958,8 @@ def import_denr_data():
 
 
 NEEDS_ACTION = ('Submitted', 'Under Review')
-FINISHED = ('Approved', 'Rejected')
+# Closed requests: decided, or withdrawn when the member left (Cancelled).
+FINISHED = ('Approved', 'Rejected', 'Cancelled')
 
 
 def _request_groups(requests, status_filter):
@@ -992,10 +996,9 @@ def _request_groups(requests, status_filter):
                        'open': status_filter == 'At organization',
                        'count': len(at_org),
                        'months': [{'label': None, 'rows': at_org}]})
-    if show_all or status_filter in ('Finished', 'Approved', 'Rejected'):
+    if show_all or status_filter in ('Finished',) + FINISHED:
         groups.append({'key': 'finished', 'title': 'Finished',
-                       'open': status_filter in ('Finished', 'Approved',
-                                                 'Rejected'),
+                       'open': status_filter in ('Finished',) + FINISHED,
                        'count': len(finished), 'months': months})
     return groups
 
@@ -1051,11 +1054,13 @@ def review_requests():
         'At organization': base().filter(
             Request.status.in_(AT_ORGANIZATION)).count(),
         'Finished': base().filter(Request.status.in_(FINISHED)).count(),
+        'Cancelled': base().filter(Request.status == 'Cancelled').count(),
     }
     filter_labels = {'Pending': 'Needs action',
                      'At organization': 'At organization',
                      'Finished': 'Finished',
-                     'Approved': 'Approved', 'Rejected': 'Rejected'}
+                     'Approved': 'Approved', 'Rejected': 'Rejected',
+                     'Cancelled': 'Cancelled (withdrawn)'}
 
     return render_template(
         'Requestsadmin.html',
@@ -1138,13 +1143,16 @@ def review_request(request_id):
     if note:
         message += f" Note: {note}"
 
-    db.session.add(Notification(
-        user_id=req.user_id,
-        notification_type='Request Update',
-        message=message,
-        request_id=req.request_id,
-        is_read=False,
-    ))
+    actor = session.get('user_id')
+    told = notify([req.user_id], message, 'Request Update', actor_id=actor,
+                  request_id=req.request_id)
+    # the organization's leaders hear the decision (milestones only)
+    if new_status in ('Approved', 'Rejected'):
+        who = req.requester.username if req.requester else "A member"
+        notify(active_leader_ids(req.organization_id),
+               f"{who}'s request for {where} was {new_status.lower()} by "
+               "the CENRO.", 'Request Update', actor_id=actor, exclude=told,
+               request_id=req.request_id)
 
     log_action('review_request', 'request', req.request_id,
                f"Marked {new_status} (was {old_status})"

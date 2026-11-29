@@ -1651,6 +1651,15 @@ def requests_page():
                 f"{barangay}, {municipality}. Review it under My "
                 "Organization.",
                 request_id=new_request.request_id)
+        elif org is not None:
+            # a leader's request goes straight to the CENRO; the other
+            # leaders still hear about it
+            from app.services.notify import active_leader_ids, notify
+            notify(active_leader_ids(org.organization_id),
+                   f"{session.get('username')} (leader) sent a site request "
+                   f"for {barangay}, {municipality} to the CENRO.",
+                   'Request Update', actor_id=member.user_id,
+                   request_id=new_request.request_id)
 
         log_action('submit_request', 'request', new_request.request_id,
                 f"{what} for {barangay}, {municipality}")
@@ -1692,7 +1701,7 @@ def requests_page():
     query = base()
     if status_filter == 'Pending':
         query = query.filter(Request.status.in_(PENDING_REQUEST_STATUSES))
-    elif status_filter in ('Approved', 'Rejected'):
+    elif status_filter in ('Approved', 'Rejected', 'Cancelled'):
         query = query.filter(Request.status == status_filter)
     else:
         status_filter = 'all'
@@ -1704,6 +1713,7 @@ def requests_page():
             Request.status.in_(PENDING_REQUEST_STATUSES)).count(),
         'Approved': base().filter(Request.status == 'Approved').count(),
         'Rejected': base().filter(Request.status == 'Rejected').count(),
+        'Cancelled': base().filter(Request.status == 'Cancelled').count(),
     }
 
     member_block = request_block(db.session.get(User, user_id))
@@ -3128,6 +3138,11 @@ def public_report_detail(report_id):
     )
 
 
+def _org_requests_to_withdraw(user):
+    from app.routes.organization import org_requests_to_withdraw
+    return org_requests_to_withdraw(user)
+
+
 @dashboard_bp.route('/account', methods=['GET', 'POST'])
 @login_required
 def my_account():
@@ -3205,4 +3220,5 @@ def my_account():
                           if user.location_id else None),
         recent_activity=recent_activity,
         must_change=bool(session.get('must_change_password')),
+        withdraw_count=len(_org_requests_to_withdraw(user)),
     )

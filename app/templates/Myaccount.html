@@ -371,7 +371,7 @@
     </div>
     <form method="POST" action="{{ url_for('organization.leave_org') }}"
           class="acct-org-leave"
-          onsubmit="return confirm('Leave this organization?');">
+          onsubmit="return confirm({{ ('Leave this organization?' ~ ((' Your ' ~ withdraw_count ~ ' pending request' ~ ('s' if withdraw_count != 1 else '') ~ ' will be withdrawn.') if withdraw_count else ''))|tojson|forceescape }});">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="um-btn-cancel">Leave organization</button>
     </form>

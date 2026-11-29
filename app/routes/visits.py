@@ -13,8 +13,11 @@ THE FLOW
                     (VisitAssignment). More visits can be assigned later.
     field officer   is notified and emailed, sees the request and its
                     documents on the site's page, and records the visit
-    CENRO admin     approves or rejects it. A rejected visit reopens the
-                    assignment. On approval:
+    CENRO admin     approves it, or requests a revisit (a reason is
+                    required). A revisit keeps the visit on record as
+                    "Revisit requested", reopens the assignment (optionally
+                    for a different officer) and tells the officer why; the
+                    site shows "Revisit needed". On approval:
                       Suitable      the request becomes Approved; a
                                     captured boundary goes to Boundary
                                     Publications; a planting confirmation
@@ -35,6 +38,10 @@ WHO SEES WHAT
     final: a new visit is assigned instead of reopening one.
 """
 
+# A visit sent back to the field. Older rows that said 'Rejected' are
+# renamed by scripts/tools/normalize_visit_status.py.
+REVISIT = 'Revisit requested'
+
 from datetime import datetime
 
 from flask import (
@@ -53,6 +60,7 @@ from app.services.boundary_publication import (
     NOT_SUITABLE, apply_publication, publication_problem,
 )
 from app.services.mailer import email_link, send_template
+from app.services.notify import active_leader_ids, notify
 from app.services.monitoring import (
     MIN_BOUNDARY_POINTS, build_boundary, inspect_photo, save_photo,
 )
@@ -236,7 +244,18 @@ def site_visits(site_id):
         visit_types=VISIT_TYPES,
         today=_today().isoformat(),
         not_suitable=site.site_status == NOT_SUITABLE,
+        revisit_needed=revisit_needed(site),
     )
+
+
+def revisit_needed(site):
+    """True when the latest visit was sent back and an assignment is open."""
+    if not site.site_visits or site.site_status == NOT_SUITABLE:
+        return False
+    latest = max(site.site_visits,
+                 key=lambda v: (v.submitted_at or datetime.min, v.visit_id))
+    return (latest.status == REVISIT
+            and any(a.status == 'Open' for a in site.visit_assignments))
 
 
 @visits_bp.route('/sites/<int:site_id>/assignments', methods=['POST'])
@@ -536,6 +555,9 @@ def visit_detail(visit_id):
         land_checks=LAND_CHECKS,
         can_review=_can_review(site) and visit.status == 'Pending',
         suggest_munis=suggest_munis,
+        officers=(officers_for(site.cenro)
+                  if _can_review(site) and visit.status == 'Pending'
+                  and site.site_status != NOT_SUITABLE else []),
     )
 
 
@@ -554,18 +576,32 @@ def review_visit(visit_id):
     site = visit.site
     status = request.form.get('status')
     note = (request.form.get('review_note') or '').strip() or None
-    if status not in ('Approved', 'Rejected'):
-        flash("Choose Approve or Reject.", "danger")
+    if status not in ('Approved', REVISIT):
+        flash("Choose Approve or Request revisit.", "danger")
         return back
-    if status == 'Rejected' and not note:
-        flash("Give a reason when rejecting a visit.", "danger")
+    if status == REVISIT and not note:
+        flash("Give a reason when requesting a revisit. The officer "
+              "receives it.", "danger")
         return back
     # A site already found not suitable is closed. A visit recorded before
-    # that can still be rejected, but approving it would reopen nothing.
+    # that can still be sent back (for the record), but approving it would
+    # reopen nothing.
     if status == 'Approved' and site.site_status == NOT_SUITABLE:
         flash("This site was already found not suitable, so this visit "
-              "cannot be approved. Reject it with a note instead.", "danger")
+              "cannot be approved. Request a revisit with a note instead; "
+              "the site stays closed.", "danger")
         return back
+
+    # Reassign: a revisit can go to a different officer of the site's CENRO.
+    new_officer = None
+    if status == REVISIT and site.site_status != NOT_SUITABLE:
+        officer_id = request.form.get('officer_id', type=int)
+        if officer_id and officer_id != visit.user_id:
+            new_officer = next((o for o in officers_for(site.cenro)
+                                if o.user_id == officer_id), None)
+            if new_officer is None:
+                flash("Choose a field officer of this CENRO.", "danger")
+                return back
 
     suggested = None
     suggestion = (request.form.get('suggestion_note') or '').strip() or None
@@ -594,12 +630,16 @@ def review_visit(visit_id):
 
     req = site.source_request
     approved_request = False
-    if status == 'Rejected' and site.site_status != NOT_SUITABLE:
-        # the officer goes back: the assignment is open again
-        done = VisitAssignment.query.filter_by(visit_id=visit.visit_id).first()
-        if done is not None:
-            done.status = 'Open'
-            done.visit_id = None
+    reopened = None
+    if status == REVISIT and site.site_status != NOT_SUITABLE:
+        # back to the field: the assignment is open again (the visit itself
+        # stays on record), for the same officer or the one chosen
+        reopened = VisitAssignment.query.filter_by(visit_id=visit.visit_id).first()
+        if reopened is not None:
+            reopened.status = 'Open'
+            reopened.visit_id = None
+            if new_officer is not None:
+                reopened.officer_id = new_officer.user_id
 
     if status == 'Approved' and not not_suitable:
         # The land was checked and found suitable, so the request goes ahead.
@@ -610,13 +650,16 @@ def review_visit(visit_id):
             approved_request = True
             where = (f"{req.location.barangay}, {req.location.municipality}"
                      if req.location else "your requested site")
-            db.session.add(Notification(
-                user_id=req.user_id, notification_type='Request Update',
-                request_id=req.request_id,
-                is_read=False,
-                message=(f"Your reforestation request for {where} is now "
-                         "Approved, after a field visit."),
-            ))
+            told = notify([req.user_id],
+                          f"Your reforestation request for {where} is now "
+                          "Approved, after a field visit.",
+                          'Request Update', actor_id=session.get('user_id'),
+                          request_id=req.request_id)
+            notify(active_leader_ids(req.organization_id),
+                   f"Site approved after a field visit: {site.site_name} "
+                   f"({where}).", 'Request Update',
+                   actor_id=session.get('user_id'), exclude=told,
+                   request_id=req.request_id)
         # the seedlings actually planted: what later survival rates need
         if visit.seedlings_planted:
             record = (ReforestationRecord.query.filter_by(site_id=site.site_id)
@@ -652,18 +695,58 @@ def review_visit(visit_id):
             req.date_reviewed = manila_now()
         _tell_requester_not_suitable(visit, site, suggested, suggestion)
 
-    db.session.add(Notification(
-        user_id=visit.user_id, notification_type='Site Visit',
-        visit_id=visit.visit_id, is_read=False,
-        message=(f"Your site visit for {site.site_name} was {status.lower()}."
-                 + (f" Site closed as not suitable: {visit.unsuitable_reason}"
-                    if not_suitable and visit.unsuitable_reason else "")
-                 + (f" Note: {note}" if note else "")),
-    ))
+    reassigned = new_officer is not None and reopened is not None
+    if status == REVISIT and req is not None and site.site_status != NOT_SUITABLE:
+        # the requester and leaders hear that it may take longer; the
+        # CENRO's reason is for the officer only
+        told = notify([req.user_id],
+                      "Your site needs another field visit. This may delay "
+                      "the decision.", 'Request Update',
+                      actor_id=session.get('user_id'),
+                      request_id=req.request_id)
+        notify(active_leader_ids(req.organization_id),
+               f"The site {site.site_name} needs another field visit. This "
+               "may delay the decision.", 'Request Update',
+               actor_id=session.get('user_id'), exclude=told,
+               request_id=req.request_id)
+    if status == REVISIT:
+        if reopened is None:
+            told = (f"A revisit was requested for your site visit to "
+                    f"{site.site_name}. Reason: {note}")
+        elif reassigned:
+            told = (f"A revisit was requested for your site visit to "
+                    f"{site.site_name}, and it was reassigned to "
+                    f"{new_officer.username}. Reason: {note}")
+        else:
+            told = (f"Revisit needed: your site visit to {site.site_name} "
+                    f"was sent back. Reason: {note} Record the visit again.")
+        db.session.add(Notification(
+            user_id=visit.user_id, notification_type='Site Visit',
+            visit_id=visit.visit_id, is_read=False, message=told,
+        ))
+        if reassigned:
+            db.session.add(Notification(
+                user_id=new_officer.user_id, notification_type='Site Visit',
+                site_id=site.site_id, is_read=False,
+                message=(f"You were assigned a revisit to {site.site_name}. "
+                         f"Reason: {note}"),
+            ))
+    else:
+        db.session.add(Notification(
+            user_id=visit.user_id, notification_type='Site Visit',
+            visit_id=visit.visit_id, is_read=False,
+            message=(f"Your site visit for {site.site_name} was approved."
+                     + (f" Site closed as not suitable: {visit.unsuitable_reason}"
+                        if not_suitable and visit.unsuitable_reason else "")
+                     + (f" Note: {note}" if note else "")),
+        ))
     log_action('review_site_visit', 'site_visit', visit.visit_id,
                f"Marked {status}" + (f": {note}" if note else "")
+               + (f" (reassigned to {new_officer.username})" if reassigned else "")
                + (" (site not suitable)" if not_suitable else ""))
     db.session.commit()
+    if reassigned:
+        email_assignment(reopened)
 
     if not_suitable:
         _email_requester_not_suitable(visit, site, suggested, suggestion)
@@ -672,7 +755,13 @@ def review_visit(visit_id):
         _email_request_status(req, 'Approved', None)
         flash(f"Request #{req.request_id} is now Approved.", "info")
 
-    flash(f"Site visit {status.lower()}.", "success")
+    if status == REVISIT:
+        flash("Revisit requested. The officer was told why."
+              if reopened is not None else
+              "Revisit requested and recorded. The site stays closed.",
+              "success")
+    else:
+        flash("Site visit approved.", "success")
     return back
 
 
@@ -687,16 +776,21 @@ def _tell_requester_not_suitable(visit, site, suggested, suggestion):
     req = site.source_request
     if req is None:
         return
-    db.session.add(Notification(
-        user_id=req.user_id, notification_type='Request Update',
-        request_id=req.request_id, is_read=False,
-        message=(f"A field visit found the site for your request #"
-                 f"{req.request_id} not suitable for planting"
-                 + (f": {visit.unsuitable_reason}" if visit.unsuitable_reason
-                    else "")
-                 + f". The CENRO suggests: "
-                 f"{_suggestion_words(suggested, suggestion)}"),
-    ))
+    told = notify(
+        [req.user_id],
+        (f"A field visit found the site for your request #"
+         f"{req.request_id} not suitable for planting"
+         + (f": {visit.unsuitable_reason}" if visit.unsuitable_reason
+            else "")
+         + f". The CENRO suggests: "
+         f"{_suggestion_words(suggested, suggestion)}"),
+        'Request Update', actor_id=session.get('user_id'),
+        request_id=req.request_id)
+    notify(active_leader_ids(req.organization_id),
+           f"A field visit found the site {site.site_name} not suitable for "
+           f"planting. Request #{req.request_id} was rejected.",
+           'Request Update', actor_id=session.get('user_id'), exclude=told,
+           request_id=req.request_id)
 
 
 def _email_requester_not_suitable(visit, site, suggested, suggestion):

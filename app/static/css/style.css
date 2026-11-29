@@ -4212,6 +4212,7 @@ table[data-freeze="2"].is-scrolled-x th:nth-child(2) {
 .um-status.st-pending { background-color: var(--warn-bg); color: var(--warn-strong); }
 .um-status.st-approved { background-color: var(--ok-bg); color: var(--brand-text); }
 .um-status.st-rejected { background-color: var(--danger-bg); color: var(--danger-strong); }
+.um-status.st-revisit { background-color: var(--warn-bg); color: var(--warn-strong); }
 
 /* --- panel: a card holding form controls or prose rather than a table,
        so unlike .um-table-card it carries its own padding --- */

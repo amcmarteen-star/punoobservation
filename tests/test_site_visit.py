@@ -298,7 +298,7 @@ def run(app, s):
                         ('field officer', officer)):
         client.post('/visits/%d/review' % visit_id, data={'status': 'Approved'})
         check(step, f'{who} cannot approve it', latest_visit(site_id).status == 'Pending')
-    cenro.post('/visits/%d/review' % visit_id, data={'status': 'Rejected'})
+    cenro.post('/visits/%d/review' % visit_id, data={'status': 'Revisit requested'})
     check(step, 'rejecting needs a reason', latest_visit(site_id).status == 'Pending')
     page = cenro.get('/visits/%d' % visit_id).get_data(as_text=True)
     check(step, 'review form says the boundary goes to the province',
@@ -483,11 +483,11 @@ def run(app, s):
     cenro.post('/visits/%d/review' % waiting, data={'status': 'Approved'})
     check(step, 'a visit still pending cannot be approved on the closed site',
           db.session.get(SiteVisit, waiting).status == 'Pending')
-    cenro.post('/visits/%d/review' % waiting, data={'status': 'Rejected',
+    cenro.post('/visits/%d/review' % waiting, data={'status': 'Revisit requested',
                                                    'review_note': 'Site closed.'})
     base.fresh()
-    check(step, 'but it can be rejected',
-          db.session.get(SiteVisit, waiting).status == 'Rejected')
+    check(step, 'but it can be sent back (Revisit requested)',
+          db.session.get(SiteVisit, waiting).status == 'Revisit requested')
     before = SiteVisit.query.filter_by(site_id=bad_id).count()
     officer.post('/sites/%d/visits/new' % bad_id, data=visit_form(today),
                  content_type='multipart/form-data')
@@ -515,7 +515,7 @@ def run(app, s):
 
     # --- 8. a decision is final ------------------------------------------------------------
     step = '8 final'
-    cenro.post('/visits/%d/review' % visit_id, data={'status': 'Rejected',
+    cenro.post('/visits/%d/review' % visit_id, data={'status': 'Revisit requested',
                                                     'review_note': 'changed my mind'})
     check(step, 'an approved visit cannot be reviewed again',
           db.session.get(SiteVisit, visit_id).status == 'Approved')

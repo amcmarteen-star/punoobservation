@@ -87,6 +87,7 @@
             {% if r.latest %}
               {{ r.latest.visit_date.strftime('%d %b %Y') }} &middot; {{ r.latest.visit_type }}
               <div class="text-secondary small">{{ r.latest.finding }} &middot; {{ r.latest.status }}</div>
+              {% if r.latest.status == 'Revisit requested' and r.open %}<div class="small fw-semibold">Revisit needed</div>{% endif %}
             {% else %}
               <span class="text-secondary">None yet</span>
             {% endif %}

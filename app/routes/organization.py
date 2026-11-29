@@ -14,8 +14,10 @@ from flask import (
 
 from app.extensions import db
 from app.models import Notification, Organization, Request, User
+from app.services.notify import active_leader_ids, notify
 from app.services.request_stage import (
-    AT_ORGANIZATION, apply_org_action, notify_cenro, org_action_problem,
+    AT_ORGANIZATION, WITHDRAWN, apply_org_action, notify_cenro,
+    org_action_problem,
 )
 from app.utils.timeutil import manila_now
 from app.routes.auth import _render_register
@@ -144,11 +146,61 @@ def leave_org():
 
     org = db.session.get(Organization, user.organization_id)
     name = org.organization_name if org else "the organization"
+    withdrawn = withdraw_org_requests(user, org, removed=False)
     clear_membership(user)
     log_action('leave_org', 'users', user.user_id, f"Left {name}")
     db.session.commit()
-    flash(f"You have left {name}.", "success")
+    flash(f"You have left {name}."
+          + (f" {len(withdrawn)} pending request(s) were withdrawn."
+             if withdrawn else ""), "success")
     return redirect(url_for('dashboard.my_account'))
+
+
+def org_requests_to_withdraw(user):
+    """The member's requests still with their organization (not yet
+    forwarded to the CENRO): what leaving would withdraw."""
+    if not user.organization_id:
+        return []
+    return Request.query.filter(
+        Request.user_id == user.user_id,
+        Request.organization_id == user.organization_id,
+        Request.status.in_(AT_ORGANIZATION),
+    ).order_by(Request.request_id).all()
+
+
+def withdraw_org_requests(user, org, removed=False, actor_id=None):
+    """
+    Withdraw (status Cancelled) the member's requests still with the
+    organization, audit-log each, and tell the requester and the leaders.
+    Forwarded requests are untouched. Used when a member leaves
+    (removed=False) or is removed by a leader (removed=True; actor_id is
+    the person removing them, who is not told). The caller commits.
+    """
+    reqs = org_requests_to_withdraw(user)
+    leaders = active_leader_ids(user.organization_id)
+    org_name = org.organization_name if org else "the organization"
+    if removed:
+        why_member = f"you were removed from {org_name}"
+        why_leaders = f"{user.username} was removed from {org_name}"
+    else:
+        why_member = f"you left {org_name}"
+        why_leaders = f"{user.username} left {org_name}"
+    for req in reqs:
+        where = (f"{req.location.barangay}, {req.location.municipality}"
+                 if req.location else "an unknown location")
+        old = req.status
+        req.status = WITHDRAWN
+        log_action('withdraw_request', 'request', req.request_id,
+                   f"{old} -> {WITHDRAWN}: {why_leaders}")
+        told = notify([user.user_id],
+                      f"Your request for {where} was withdrawn because "
+                      f"{why_member}.", 'Request Update',
+                      actor_id=actor_id, request_id=req.request_id)
+        notify(leaders,
+               f"{why_leaders}, so their request for {where} was withdrawn.",
+               'Request Update', actor_id=actor_id or user.user_id,
+               exclude=told | {user.user_id}, request_id=req.request_id)
+    return reqs
 
 
 # ----------------------------------------------------------------------
@@ -209,7 +261,18 @@ def _members_view(org, user):
                       .filter(Request.organization_id == org.organization_id,
                               Request.status.in_(AT_ORGANIZATION))
                       .order_by(Request.date_submitted).all()),
+        withdraw_counts=_withdraw_counts(org),
     )
+
+
+def _withdraw_counts(org):
+    """{user_id: requests still with the organization}: what removing
+    that member would withdraw. Shown in the Remove confirmation."""
+    rows = (db.session.query(Request.user_id, db.func.count(Request.request_id))
+            .filter(Request.organization_id == org.organization_id,
+                    Request.status.in_(AT_ORGANIZATION))
+            .group_by(Request.user_id).all())
+    return dict(rows)
 
 
 # ----------------------------------------------------------------------
@@ -284,13 +347,17 @@ def remove_member(org_id, user_id):
         return redirect(_members_url(org))
 
     name = target.username
+    withdrawn = withdraw_org_requests(target, org, removed=True,
+                                      actor_id=actor.user_id)
     clear_membership(target)
     _notify_member(target.user_id,
                    f"You were removed from {org.organization_name}.")
     log_action('remove_member', 'users', target.user_id,
                f"Removed {name} from {org.organization_name}")
     db.session.commit()
-    flash(f"{name} was removed from {org.organization_name}.", "success")
+    flash(f"{name} was removed from {org.organization_name}."
+          + (f" {len(withdrawn)} pending request(s) were withdrawn."
+             if withdrawn else ""), "success")
     return redirect(_members_url(org))
 
 

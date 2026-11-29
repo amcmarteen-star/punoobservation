@@ -45,6 +45,7 @@
   .st-under-review { background: var(--warn-bg); color: var(--warn-strong); }
   .st-approved     { background: var(--ok-bg); color: var(--ok-text); }
   .st-rejected     { background: var(--danger-bg); color: var(--danger-strong); }
+  .st-cancelled    { background: var(--surface-2); color: var(--text-2); }
 
   .rd-grid {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
@@ -470,6 +471,8 @@
       </div>
       {% elif req.status == 'Rejected' %}
       <p class="rd-foot">This request was rejected and is final. The member can send a new request.</p>
+      {% elif req.status == 'Cancelled' %}
+      <p class="rd-foot">This request was withdrawn because the member left the organization. It is closed.</p>
       {% else %}
       <form method="POST" id="rd-form"
             action="{{ url_for('admin.review_request', request_id=req.request_id) }}">

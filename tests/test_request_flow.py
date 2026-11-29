@@ -311,10 +311,10 @@ def run(app, s):
     check(step, 'the visit is saved', visit is not None)
     if visit is not None:
         cenro.post('/visits/%d/review' % visit.visit_id,
-                   data={'status': 'Rejected', 'review_note': 'Too few details.'})
+                   data={'status': 'Revisit requested', 'review_note': 'Too few details.'})
         base.fresh()
         reopened = VisitAssignment.query.filter_by(site_id=good_id, status='Open').first()
-        check(step, 'rejecting it opens the assignment again',
+        check(step, 'requesting a revisit opens the assignment again',
               reopened is not None and reopened.visit_id is None)
         check(step, 'the officer can record it again',
               officer.get('/sites/%d/visits/new' % good_id).status_code == 200)

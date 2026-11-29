@@ -542,7 +542,8 @@
         {% if can_approve and (u.org_role != 'leader' or can_appoint) %}
         <form method="POST"
               action="{{ url_for('organization.remove_member', org_id=org.organization_id, user_id=u.user_id) }}"
-              onsubmit="return confirm('Remove this member from the organization?');">
+              {% set wn = withdraw_counts.get(u.user_id, 0) %}
+              onsubmit="return confirm({{ ('Remove this member from the organization?' ~ ((' Their ' ~ wn ~ ' pending request' ~ ('s' if wn != 1 else '') ~ ' will be withdrawn.') if wn else ''))|tojson|forceescape }});">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="um-btn-cancel">Remove</button>
         </form>

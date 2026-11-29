@@ -12,6 +12,7 @@ THE AUDIT FORMAT THIS DEPENDS ON
         org_return          the organization asked for changes
         org_reject          the organization rejected it
         resubmit_request    the member sent it back with documents
+        withdraw_request    withdrawn (Cancelled) when the member left
         review_request      the CENRO set a status (Under Review, Approved, Rejected)
     test_timeline_notifications.py pins this format.
 
@@ -23,6 +24,7 @@ request's own date fields for the final step.
 from app.models import AuditLog
 from app.services.request_stage import (
     AT_ORGANIZATION, APPROVED, CENRO_ACTIONABLE, ORG_PENDING, REJECTED,
+    WITHDRAWN,
     RETURNED, request_label,
 )
 from app.utils.jurisdiction import cenro_for_municipality
@@ -30,7 +32,7 @@ from app.utils.timeutil import manila_now
 
 STAGE_ACTIONS = (
     'submit_request', 'org_forward', 'org_return', 'org_reject',
-    'resubmit_request', 'review_request',
+    'resubmit_request', 'review_request', 'withdraw_request',
 )
 ORG_ACTIONS = ('org_forward', 'org_return', 'org_reject')
 
@@ -108,8 +110,17 @@ def build_timeline(req, now=None):
     submitted = _step('submitted', 'Submitted', 'done',
                       date=submitted_at, who=requester)
 
+    withdrawn = req.status == WITHDRAWN
+    withdraw = next((e for e in events if e.action == 'withdraw_request'),
+                    None)
+
     # 2. organization review
-    if not has_org:
+    if withdrawn:
+        org = _step('org', 'Withdrawn: the member left the organization',
+                    'rejected',
+                    date=withdraw.created_at if withdraw else None,
+                    who=withdraw.username if withdraw else None)
+    elif not has_org:
         org = _step('org', 'Organization review', 'skipped')
     elif org_rejected:
         org = _step('org', 'Rejected by the organization', 'rejected',
@@ -131,7 +142,9 @@ def build_timeline(req, now=None):
                     note=req.org_review_note)
 
     # 3. CENRO review
-    if org_rejected or (has_org and req.status in AT_ORGANIZATION):
+    if withdrawn:
+        cenro = _step('cenro', 'CENRO review', 'skipped')
+    elif org_rejected or (has_org and req.status in AT_ORGANIZATION):
         cenro = _step('cenro', 'CENRO review', 'pending')
     else:
         entered_at = (forwarded.created_at if forwarded else submitted_at)
@@ -144,7 +157,7 @@ def build_timeline(req, now=None):
                           date=entered_at, who=entered_by)
 
     # 4. outcome
-    if org_rejected:
+    if org_rejected or withdrawn:
         outcome = _step('outcome', 'Outcome', 'skipped')
     elif req.status == APPROVED:
         outcome = _step('outcome', 'Approved', 'approved',
