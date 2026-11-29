@@ -749,7 +749,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             Suggested species for <span id="req-species-place"></span>
           </h4>
           <div class="req-help">
-            Ranked by how closely each species' published growing conditions
+            Ranked by how closely each species' reference growing conditions
             match this barangay. Picking a planting type shows only species
             for that use. For guidance only.
           </div>
@@ -832,6 +832,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               data-max-files="{{ app_limits.maxRequestFiles }}"
               data-upload-zone
               data-max-mb="{{ app_limits.maxFileMb }}"
+              data-photo-preview
+              data-photo-label="Supporting documents"
             />
             <div class="req-help">
               Photograph or scan of your Indicative Management Plan (IMP)/Supporting Documents.
@@ -1180,7 +1182,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             return;
           }
           // Rank order only: no score, so nobody reads meaning into small gaps.
-          speciesBody.innerHTML = '<ol class="req-species">' + recs.map(function (r, i) {
+          speciesBody.innerHTML = (data.note ? '<p class="req-help">' + esc(data.note) + "</p>" : "")
+            + '<ol class="req-species">' + recs.map(function (r, i) {
             return "<li><span><strong>" + (i + 1) + ". " + esc(r.specie_name) + "</strong>"
               + (r.scientific_name ? ' <span class="sci">' + esc(r.scientific_name) + "</span>" : "")
               + "</span></li>";

@@ -1048,7 +1048,7 @@
             <th>Rank</th>
             <th>Species</th>
             <th>Similarity</th>
-            <th>Within published ranges</th>
+            <th>Within reference ranges</th>
             <th>Elevation</th>
             <th>Temperature</th>
             <th>Rainfall</th>
@@ -1133,7 +1133,7 @@
               {% if r.within_all_ranges %}
                 <span class="in-range-yes">Yes</span>
               {% else %}
-                <span class="in-range-no">Outside</span>
+                <span class="in-range-no">Outside reference range</span>
               {% endif %}
             </td>
            <td data-label="Elevation">{{ r.elevation_range }}</td>
@@ -1743,7 +1743,7 @@
             <th>Rank</th>
             <th>Species</th>
             <th>Similarity</th>
-            <th>Within published ranges</th>
+            <th>Within reference ranges</th>
             <th>Elevation</th>
             <th>Temperature</th>
             <th>Rainfall</th>

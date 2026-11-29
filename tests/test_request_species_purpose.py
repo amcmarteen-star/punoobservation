@@ -13,6 +13,13 @@ WHAT IS UNDER TEST
     4  an unknown purpose is refused (400), not ignored
     5  every planting type on the form maps to a known purpose
     6  the form shows rank only: no similarity score in the page script
+    7  the form suggests only species inside every reference range
+       (is_within_ranges), still in cosine order
+    8  fewer than 5 fitting: only those, plus "Only N <purpose> species
+       in our list fit this barangay's conditions."; none fitting: "No
+       <purpose> species in our list fit this barangay's conditions."
+    9  the full ranking (no purpose) drops nothing and the ranking page
+       marks a misfit "Outside reference range"
 
 RUN
 
@@ -42,11 +49,11 @@ def check(name, ok, detail=''):
           + (f'  [{detail}]' if detail and not ok else ''))
 
 
-def species(name, *categories):
+def species(name, *categories, max_rain=4000):
     sp = TreeSpecie(specie_name=name, is_reference=True,
                     min_elevation_m=0, max_elevation_m=800,
                     min_temp_c=20, max_temp_c=34,
-                    min_rainfall_mm=1000, max_rainfall_mm=4000,
+                    min_rainfall_mm=1000, max_rainfall_mm=max_rain,
                     preferred_soil='sandy loam', salinity_requirement=0)
     db.session.add(sp)
     db.session.flush()
@@ -112,6 +119,61 @@ def run(app):
           'similarity ' not in page and 'r.similarity' not in page)
     check('form sends the planting type purpose',
           'data-purpose="{{ t.purpose }}"' in page and '&purpose=' in page)
+    check('form shows the fewer-than-5 note',
+          'data.note' in page)
+    check('helper text says "reference growing conditions"',
+          'reference growing conditions' in page
+          and 'published growing conditions' not in page)
+
+    # --- 7-9: species outside the reference ranges -------------------
+    # Rainfall here is 2400 mm, so a 1000-2000 mm species is a misfit.
+    species('Dry Timber', 'Timber', max_rain=2000)
+    species('Dry Fuel', 'Fuel wood', max_rain=2000)
+    species('Dry Agro', 'Agroforestry', max_rain=2000)
+    species('Dry Agro 2', 'Agroforestry', max_rain=2000)
+    db.session.commit()
+
+    for purpose in ('Timber', 'Fuel%20wood', 'Agroforestry'):
+        res = c.get('/api/recommend?municipality=Test&barangay=Inland'
+                    '&purpose=' + purpose).get_json()
+        recs = res['recommendations']
+        check(f'7 {purpose}: no misfit in the form suggestions',
+              recs and all(r['within_all_ranges'] for r in recs),
+              [(r['specie_name'], r['within_all_ranges']) for r in recs])
+        order = [r['specie_name'] for r in res['all_scores']
+                 if r['within_all_ranges']]
+        check(f'7 {purpose}: fitting species keep their cosine order',
+              [r['specie_name'] for r in recs] == order[:5])
+
+    res = c.get('/api/recommend?municipality=Test&barangay=Inland'
+                '&purpose=Timber').get_json()
+    check('8 fewer than 5: only the 2 fitting Timber species',
+          {r['specie_name'] for r in res['recommendations']}
+          == {'Narra', 'Mahogany'}, res['recommendations'])
+    check('8 fewer than 5: "Only 2 timber species ..." note',
+          res.get('note') == "Only 2 timber species in our list fit this "
+                             "barangay's conditions.", res.get('note'))
+
+    # a purpose whose only species is a misfit
+    db.session.delete(SpeciesCategory.query.join(
+        TreeSpecie, TreeSpecie.tree_id == SpeciesCategory.species_id
+    ).filter(TreeSpecie.specie_name == 'Kakawate').first())
+    db.session.commit()
+    res = c.get('/api/recommend?municipality=Test&barangay=Inland'
+                '&purpose=Fuel%20wood').get_json()
+    check('8 none fitting: empty list and "No fuel wood species ..." message',
+          res['recommendations'] == []
+          and res.get('reason') == "No fuel wood species in our list fit "
+                                   "this barangay's conditions.",
+          (res['recommendations'], res.get('reason')))
+
+    res = c.get('/api/recommend?municipality=Test&barangay=Inland').get_json()
+    check('9 full ranking (no purpose) keeps the misfits',
+          'Dry Timber' in {r['specie_name'] for r in res['all_scores']})
+    html = c.get('/recommendations?municipality=Test&barangay=Inland'
+                 ).get_data(as_text=True)
+    check('9 ranking page marks a misfit "Outside reference range"',
+          'Dry Timber' in html and 'Outside reference range' in html)
 
 
 def main():

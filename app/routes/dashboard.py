@@ -782,14 +782,25 @@ def api_recommend_by_name():
         return jsonify({"found": False, "reason": str(e)}), 400
 
     result = recommend_for_location(location, top_k=5, purpose=purpose)
-    if (purpose != PURPOSE_ALL and result.get("found")
-            and not result["recommendations"]):
+
+    # With a purpose (the request form), suggest only species that fit
+    # the barangay: inside every reference range, by is_within_ranges(),
+    # the same rule as the evaluation label and the hard filter. They
+    # keep their cosine order. Without a purpose nothing is dropped; the
+    # full ranking marks the misfits instead.
+    if purpose != PURPOSE_ALL and result.get("found"):
+        fit = [r for r in result["all_scores"] if r["within_all_ranges"]]
+        result["recommendations"] = fit[:5]
+        result["fitting_species"] = len(fit)
+        what = purpose.lower()
         if not reference_species(purpose):
-            result["reason"] = (f"No {purpose.lower()} species in our "
-                                f"reference list yet.")
-        else:   # tagged species exist, but none can grow here
-            result["reason"] = (f"No {purpose.lower()} species in our "
-                                f"list suit this barangay.")
+            result["reason"] = f"No {what} species in our reference list yet."
+        elif not fit:
+            result["reason"] = (f"No {what} species in our list fit this "
+                                f"barangay's conditions.")
+        elif len(fit) < 5:
+            result["note"] = (f"Only {len(fit)} {what} species in our list "
+                              f"fit this barangay's conditions.")
     return jsonify(result)
 
 
