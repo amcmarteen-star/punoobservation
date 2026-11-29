@@ -319,13 +319,6 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
     color: var(--text-2);
   }
 
-  .req-species .score {
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    color: var(--text-2);
-  }
-
   .req-species-link {
     display: inline-block;
     margin-top: 0.5rem;
@@ -714,7 +707,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               {% for key, t in planting_types.items() %}
               <label class="req-choice-card">
                 <input type="radio" name="planting_type" value="{{ key }}"
-                       data-row="{{ t.row_m }}" data-plant="{{ t.plant_m }}" />
+                       data-row="{{ t.row_m }}" data-plant="{{ t.plant_m }}"
+                       data-purpose="{{ t.purpose }}" />
                 <span class="name">{{ t.label }}</span>
                 <span class="spacing">{{ t.row_m }} m × {{ t.plant_m }} m spacing</span>
                 <span class="est" data-est>&mdash;</span>
@@ -756,7 +750,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
           </h4>
           <div class="req-help">
             Ranked by how closely each species' published growing conditions
-            match this barangay. For guidance only.
+            match this barangay. Picking a planting type shows only species
+            for that use. For guidance only.
           </div>
           <div id="req-species-body"></div>
           <a id="req-species-link" class="req-species-link" href="#"
@@ -1124,6 +1119,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
 
     plantingRadios.forEach(function (radio) {
       radio.addEventListener("change", updateEstimate);
+      radio.addEventListener("change", function () { reloadSpecies(); });
     });
     [rowInput, plantInput, areaInput].forEach(function (el) {
       el.addEventListener("input", updateEstimate);
@@ -1132,6 +1128,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
     plantSkip.addEventListener("click", function () {
       plantingRadios.forEach(function (radio) { radio.checked = false; });
       updateEstimate();
+      reloadSpecies();
     });
     updateEstimate();
 
@@ -1139,13 +1136,33 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
 
     function hideSpecies() {
       speciesToken++;
+      speciesPlaceNow = null;
       speciesSection.hidden = true;
+    }
+
+    function reloadSpecies() {
+      if (speciesPlaceNow) {
+        loadSpecies(speciesPlaceNow.municipality, speciesPlaceNow.barangay);
+      }
+    }
+
+    // The barangay the suggestions are for, so a new planting type can
+    // reload them.
+    let speciesPlaceNow = null;
+
+    // The chosen planting type's CENRO purpose; none for Custom spacing.
+    function chosenPurpose() {
+      const chosen = document.querySelector('input[name="planting_type"]:checked');
+      return (chosen && chosen.dataset.purpose) || "";
     }
 
     function loadSpecies(municipality, barangay) {
       const token = ++speciesToken;
+      speciesPlaceNow = { municipality: municipality, barangay: barangay };
+      const purpose = chosenPurpose();
       const query = "?municipality=" + encodeURIComponent(municipality)
-        + "&barangay=" + encodeURIComponent(barangay);
+        + "&barangay=" + encodeURIComponent(barangay)
+        + (purpose ? "&purpose=" + encodeURIComponent(purpose) : "");
 
       speciesSection.hidden = false;
       speciesPlace.textContent = barangay;
@@ -1162,10 +1179,11 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               + esc(data.reason || "No suggestions are available for this barangay.") + "</p>";
             return;
           }
+          // Rank order only: no score, so nobody reads meaning into small gaps.
           speciesBody.innerHTML = '<ol class="req-species">' + recs.map(function (r, i) {
             return "<li><span><strong>" + (i + 1) + ". " + esc(r.specie_name) + "</strong>"
               + (r.scientific_name ? ' <span class="sci">' + esc(r.scientific_name) + "</span>" : "")
-              + '</span><span class="score">similarity ' + Number(r.similarity).toFixed(4) + "</span></li>";
+              + "</span></li>";
           }).join("") + "</ol>";
         })
         .catch(function () {

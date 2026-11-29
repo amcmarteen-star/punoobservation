@@ -773,7 +773,24 @@ def api_recommend_by_name():
             "reason": f"No data for {brgy}, {muni}."
         }), 404
  
-    return jsonify(recommend_for_location(location, top_k=5))
+    # Optional purpose (the request form's planting type). Unknown values
+    # are refused, not ignored.
+    purpose = request.args.get('purpose') or PURPOSE_ALL
+    try:
+        check_purpose(purpose)
+    except ValueError as e:
+        return jsonify({"found": False, "reason": str(e)}), 400
+
+    result = recommend_for_location(location, top_k=5, purpose=purpose)
+    if (purpose != PURPOSE_ALL and result.get("found")
+            and not result["recommendations"]):
+        if not reference_species(purpose):
+            result["reason"] = (f"No {purpose.lower()} species in our "
+                                f"reference list yet.")
+        else:   # tagged species exist, but none can grow here
+            result["reason"] = (f"No {purpose.lower()} species in our "
+                                f"list suit this barangay.")
+    return jsonify(result)
 
 
 @dashboard_bp.route('/api/species-evaluation/<int:tree_id>')

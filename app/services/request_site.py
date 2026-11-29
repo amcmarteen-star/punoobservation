@@ -89,12 +89,17 @@ SQM_PER_HA = 10000.0
 
 # Standard spacing for each kind of planting, as (row m, plant m).
 # The request form offers these in this order, then Custom spacing.
+# "purpose" is the CENRO category (SPECIES_CATEGORIES) that narrows the
+# form's suggested species; Custom spacing narrows nothing.
 PLANTING_TYPES = {
-    "timber": {"label": "Timber", "row_m": 2, "plant_m": 3},
+    "timber": {"label": "Timber", "row_m": 2, "plant_m": 3,
+               "purpose": "Timber"},
     "agroforestry": {"label": "Agroforestry (fruit trees and trees)",
-                     "row_m": 4, "plant_m": 5},
-    "bamboo": {"label": "Bamboo", "row_m": 4, "plant_m": 5},
-    "fuelwood": {"label": "Fuel wood", "row_m": 2, "plant_m": 2},
+                     "row_m": 4, "plant_m": 5, "purpose": "Agroforestry"},
+    "bamboo": {"label": "Bamboo", "row_m": 4, "plant_m": 5,
+               "purpose": "Bamboo"},
+    "fuelwood": {"label": "Fuel wood", "row_m": 2, "plant_m": 2,
+                 "purpose": "Fuel wood"},
 }
 
 
