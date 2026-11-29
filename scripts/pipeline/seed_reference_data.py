@@ -114,9 +114,11 @@ SALINITY = {
 #
 # The mapping below was written by hand from those descriptions.
 #
-# Texture classes assigned by researchers from ICRAF/FAO EcoCrop soil
-# descriptions; see docs/appendix_soil.csv. 34 species use compiled
-# assignments.
+# 28 species: texture classes from FAO EcoCrop's ABSOLUTE soil texture
+# (light = sand, sandy loam; medium = sandy loam, silt loam, clay loam;
+# heavy = clay loam, silty clay loam), marked "# FAO EcoCrop" below.
+# The other 30: assigned by researchers from ICRAF or compiled soil
+# descriptions. See docs/appendix_soil.csv.
 #
 # THIS IS AN INTERPRETATION, NOT A PUBLISHED FACT.
 # Have an adviser or CENRO forester review it.
@@ -143,7 +145,7 @@ SOIL_MAP = {
     "Bagtikan":           LOAMS,
     "Mayapis":            "clay loam,silt loam",
     "Apitong":            HEAVY,
-    "Panau":              "clay loam,sandy loam",
+    "Panau":              "sandy loam,silt loam,clay loam,silty clay loam",  # FAO EcoCrop: heavy, medium
     "Hagakhak":           "silt loam,clay loam",
     "Manggachapui":       "clay loam,sandy loam",
     "Narig":              "sandy loam,clay loam",
@@ -151,9 +153,9 @@ SOIL_MAP = {
     "Dalingdingan":       "clay loam,sandy loam",
 
     # --- premium hardwoods ---
-    "Narra":              "sandy loam,clay loam",
-    "Ipil":               LIGHT,
-    "Molave":             "clay loam",
+    "Narra":              "sandy loam,silt loam,clay loam,sand",  # FAO EcoCrop: medium, light
+    "Ipil":               "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Molave":             "sandy loam,silt loam,clay loam,sand",  # FAO EcoCrop: medium, light
     "Kamagong":           "clay loam,silt loam",
     "Tindalo":            "clay loam,sandy loam",
     "Acle":               "sandy loam,clay loam",
@@ -165,41 +167,41 @@ SOIL_MAP = {
 
     # --- conifers and montane ---
     "Almaciga":           "sandy loam,clay loam",
-    "Benguet Pine":       LIGHT,
-    "Mindoro Pine":       LIGHT,
+    "Benguet Pine":       "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Mindoro Pine":       "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
     "Agoho del Monte":    LIGHT,
-    "Alnus":              "sand,sandy loam",
+    "Alnus":              "sandy loam,sand",  # FAO EcoCrop: light, wide
 
     # --- coastal ---
-    "Agoho":              "sand,sandy loam",
-    "Bitaog":             "sand",
-    "Bakawan Babae":      "silt loam,silty clay loam",
+    "Agoho":              "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Bitaog":             "sandy loam,silt loam,clay loam,sand",  # FAO EcoCrop: medium, light
+    "Bakawan Babae":      "sandy loam,silt loam,clay loam,silty clay loam",  # FAO EcoCrop: heavy, medium
     "Bakawan Lalake":     "silt loam,silty clay loam",
-    "Api-api":            "silt loam,silty clay loam",
-    "Nypa":               "silt loam,silty clay loam",
-    "Talisay":            "sand,sandy loam",
+    "Api-api":            "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Nypa":               "sandy loam,silt loam,clay loam,silty clay loam",  # FAO EcoCrop: heavy, medium
+    "Talisay":            "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
 
     # --- fruit and agroforestry ---
-    "Pili":               "clay loam,sandy loam",
-    "Mangga":             "sandy loam,silt loam,clay loam",
-    "Lanka":              LOAMS,
+    "Pili":               "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Mangga":             "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Lanka":              "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
     "Santol":             LOAMS,
-    "Duhat":              "silt loam,clay loam,sandy loam",
-    "Guyabano":           "sandy loam,clay loam",
-    "Atis":               "sandy loam,sand,silt loam",
-    "Bignai":             ALL_TEX,
-    "Kasuy":              LIGHT,
+    "Duhat":              "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light, organic
+    "Guyabano":           "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Atis":               "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Bignai":             "sandy loam,silt loam,clay loam,silty clay loam",  # FAO EcoCrop: heavy, medium
+    "Kasuy":              "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
     "Banaba":             "silt loam,clay loam",
     "Katmon":             "clay loam,silt loam",
 
     # --- plantation and utility ---
-    "Ilang-ilang":        "sandy loam,silt loam,clay loam",
-    "Lumbang":            LOAMS,
-    "Mahogany":           HEAVY,
-    "Gmelina":            "sandy loam,silt loam",
-    "Bagras":             "sandy loam,silt loam",
-    "Rain Tree (Acacia)": ALL_TEX,
-    "Kakawate":           ALL_TEX,
+    "Ilang-ilang":        "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Lumbang":            "sandy loam,silt loam,clay loam",  # FAO EcoCrop: medium
+    "Mahogany":           "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Gmelina":            "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Bagras":             "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Rain Tree (Acacia)": "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
+    "Kakawate":           "sandy loam,silt loam,clay loam,sand,silty clay loam",  # FAO EcoCrop: heavy, medium, light
 }
 
 

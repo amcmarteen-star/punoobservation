@@ -10,6 +10,7 @@ Source A ground truth (published tolerance ranges). Run
 | Defense (old salinity label, old species data) | 0.5234 | 0.5351 |
 | Fixed salinity label, OLD species data | 0.5841 | 0.6044 |
 | Fixed salinity label, NEW species data | 0.5444 | 0.5533 |
+| EcoCrop soil classes (28 species) | pending re-seed | pending re-seed |
 
 The label fix (row 1 to row 2) only corrects how relevance is judged; the effect of the new species data is row 2 to row 3.
 
@@ -22,6 +23,7 @@ All 1,199 barangays (P@5 / NDCG@5):
 | Defense | 0.4857 | 0.5104 |
 | Fixed label, OLD data | 0.5556 | 0.5809 |
 | Fixed label, NEW data | 0.5134 | 0.5338 |
+| EcoCrop soil classes | pending re-seed | pending re-seed |
 
 Baseline coverage per species:
 `docs/coverage_baseline_fixed_label_old_data.csv`. After re-seed:
@@ -29,6 +31,11 @@ Baseline coverage per species:
 
 ## Limitations
 
+- Soil classes: the 28 FAO EcoCrop species use EcoCrop's absolute soil
+  texture; the 30 compiled species keep researcher-assigned (narrower)
+  soil classes, so they are filtered out more often than verified
+  species. Soil was the main cause of range failures (13,344 of 16,852
+  failing species-barangay pairs before this change).
 - Banaba (45/478) and Molave (0/478): their source ranges exclude local
   planting areas. CENRO to validate.
 - Salinity in the cosine ranking still treats tolerance as preference
