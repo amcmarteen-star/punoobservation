@@ -281,6 +281,9 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
         accept="image/*"
         data-upload-zone
         data-max-mb="{{ app_limits.maxFileMb }}"
+        data-photo-preview
+        data-photo-label="Plot photographs"
+        data-photo-gps
       />
       <p class="um-field-hint">
         Evidence of what you counted. One per plot is ideal.
@@ -299,6 +302,11 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
         accept="image/*"
         data-upload-zone
         data-max-mb="{{ app_limits.maxFileMb }}"
+        data-photo-preview
+        data-photo-label="Corner photographs"
+        data-photo-gps
+        data-photo-min="4"
+        data-photo-unit="corners"
       />
       <p class="um-field-hint">
         Stand at each corner of the site and take one photo.

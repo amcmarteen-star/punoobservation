@@ -1,0 +1,21 @@
+{#
+  Photo preview cards (static/js/photo-preview.js). Included once, in
+  Base.html, after upload.js. Any upload field opts in with
+  data-photo-preview; see the top of photo-preview.js for the options.
+#}
+{% from 'partials/_assets.html' import asset_v %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/photo-preview.css', v=asset_v) }}">
+
+<div class="pp-modal" id="pp-modal" role="dialog" aria-modal="true"
+     aria-label="Photo preview" hidden>
+  <div class="pp-modal-box">
+    <button type="button" class="pp-modal-close" data-pp-modal-close
+            aria-label="Close preview">&times;</button>
+    <img data-pp-modal-img alt="">
+    <p class="pp-modal-name" data-pp-modal-name></p>
+  </div>
+</div>
+
+<!-- exifr 7.1.3 (MIT), served locally: reads GPS from photos in the browser -->
+<script src="{{ url_for('static', filename='vendor/exifr/lite.umd.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='js/photo-preview.js', v=asset_v) }}"></script>

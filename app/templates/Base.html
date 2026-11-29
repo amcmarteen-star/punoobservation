@@ -1585,6 +1585,8 @@
     <script src="{{ url_for('static', filename='js/table-freeze.js', v=asset_v) }}"></script>
     <!-- drop zones on file fields, and the progress card for uploads -->
     <script src="{{ url_for('static', filename='js/upload.js', v=asset_v) }}"></script>
+    <!-- photo preview cards on photo fields (data-photo-preview) -->
+    {% include 'partials/_photo_preview.html' %}
 
     {% if page_faq %}
     <script>

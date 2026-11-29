@@ -19,6 +19,13 @@
  * 3. window.PNOUpload.send(form, opts) does (2) on demand, for forms that
  *    submit themselves from script (the species photo control).
  *
+ * 4. A zone whose input also has data-photo-preview does not draw its own
+ *    file list. After every change it fires "upload:files" on the input
+ *    (detail.files = the files kept), and it removes a file when it
+ *    receives "upload:remove" (detail.index). photo-preview.js draws the
+ *    thumbnail cards from these. This zone still owns input.files.
+ *    send() fires "upload:sending" on the form when the upload starts.
+ *
  * The limits here are checked in the browser only.
  */
 (function () {
@@ -115,10 +122,21 @@
         var list = zone.querySelector(".up-list");
         var errBox = zone.querySelector(".up-error");
 
+        var photoPreview = input.hasAttribute("data-photo-preview");
+
         function sync() {
             var dt = new DataTransfer();
             kept.forEach(function (f) { dt.items.add(f); });
             input.files = dt.files;
+            if (photoPreview) {
+                // photo-preview.js draws thumbnail cards instead of this list
+                list.hidden = true;
+                drop.hidden = !multiple && kept.length > 0;
+                input.dispatchEvent(new CustomEvent("upload:files", {
+                    detail: { files: kept.slice() }
+                }));
+                return;
+            }
             list.hidden = kept.length === 0;
             list.innerHTML = kept.map(function (f, i) {
                 return '<li>' + ICON.clip +
@@ -186,6 +204,10 @@
             sync();
         });
         errBox.querySelector(".up-btn").addEventListener("click", function () { errBox.hidden = true; });
+        input.addEventListener("upload:remove", function (e) {
+            var i = e.detail && e.detail.index;
+            if (i >= 0 && i < kept.length) { kept.splice(i, 1); sync(); }
+        });
 
         // a form reset empties the zone too
         if (input.form) {
@@ -240,6 +262,8 @@
     function send(form, opts) {
         opts = opts || {};
         var files = filesIn(form);
+        // the form is really going: previews can let go of their images
+        form.dispatchEvent(new CustomEvent("upload:sending"));
         var overlay = buildCard(opts.title || "Uploading files");
         var card = overlay.querySelector(".up-card");
         var q = function (sel) { return overlay.querySelector(sel); };

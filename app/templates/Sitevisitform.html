@@ -179,14 +179,17 @@
     <div class="um-field">
       <label for="site_photos">Site photographs</label>
       <input type="file" id="site_photos" name="site_photos" multiple accept="image/*"
-             data-upload-zone data-max-mb="{{ app_limits.maxFileMb }}">
+             data-upload-zone data-max-mb="{{ app_limits.maxFileMb }}"
+             data-photo-preview data-photo-label="Site photographs" data-photo-gps>
       <p class="um-field-hint">The land as you found it.</p>
     </div>
     <div class="um-field">
       <label for="boundary_photos">Corner photographs &mdash; site boundary</label>
       <input type="file" id="boundary_photos" name="boundary_photos" multiple accept="image/*"
              data-upload-zone data-max-mb="{{ app_limits.maxFileMb }}"
-             data-corner-preview="#cornerPreview">
+             data-corner-preview="#cornerPreview"
+             data-photo-preview data-photo-label="Corner photographs" data-photo-gps
+             data-photo-min="4" data-photo-unit="corners">
       <p class="um-field-hint">
         Stand at each corner of the site and take one photo. At least 4 corners
         make the boundary, which goes to the province for publication once your
