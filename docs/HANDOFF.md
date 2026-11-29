@@ -1,29 +1,44 @@
 # Handoff notes
 
-## Recommender metrics (Eastern Pangasinan, 478 barangays)
+## Recommender metrics (FROZEN)
 
-Source A ground truth (published tolerance ranges). Run
+**The recommender is FROZEN as of row 4** (2026-11-29): cosine ranking,
+range-filtered request suggestions, level-3 salinity hard filter, species
+data and soil classes as committed. Change it only with a new row here.
+
+Source A ground truth (reference tolerance ranges). Run
 `python -m scripts.tools.eval_split` for the full K = 1, 3, 5 tables.
 
-| Version | P@5 | NDCG@5 |
-|---|---|---|
-| Defense (old salinity label, old species data) | 0.5234 | 0.5351 |
-| Fixed salinity label, OLD species data | 0.5841 | 0.6044 |
-| Fixed salinity label, NEW species data | 0.5444 | 0.5533 |
-| EcoCrop soil classes (28 species) | pending re-seed | pending re-seed |
+Rows use different labels; compare lift over random, not raw P@K.
+
+"Random P@K" = expected precision of a random ranking under that row's
+label = mean fraction of relevant species per barangay (the same for
+every K). Lift = P@5 / random P@K. Rows 1-3 were recomputed from the
+species data and soil/salinity maps in git (commits a2c598d and
+541a018) with each row's label rule; row 4 from the live database
+(the same method on the committed files gives the same value).
+
+Eastern Pangasinan (Districts 5 and 6, 478 barangays):
+
+| # | Version | P@1 | P@5 | NDCG@5 | Random P@K | Lift (P@5) |
+|---|---|---|---|---|---|---|
+| 1 | Defense (old salinity label, old species data) | 0.5690 | 0.5234 | 0.5351 | 0.3246 | 1.61 |
+| 2 | Fixed salinity label, OLD species data | 0.6715 | 0.5841 | 0.6044 | 0.3484 | 1.68 |
+| 3 | Fixed salinity label, NEW species data | not recorded | 0.5444 | 0.5533 | 0.3922 | 1.39 |
+| 4 | EcoCrop soil classes (28 species) | 0.7929 | 0.6126 | 0.6488 | 0.5226 | 1.17 |
 
 The label fix (row 1 to row 2) only corrects how relevance is judged; the effect of the new species data is row 2 to row 3.
 
 Drop explained by midpoint cosine vs wide absolute ranges; range-based ranking rejected as circular with the range-based label. Future work: Gower + CENRO field validation.
 
-All 1,199 barangays (P@5 / NDCG@5):
+All 1,199 barangays with ground truth:
 
-| Version | P@5 | NDCG@5 |
-|---|---|---|
-| Defense | 0.4857 | 0.5104 |
-| Fixed label, OLD data | 0.5556 | 0.5809 |
-| Fixed label, NEW data | 0.5134 | 0.5338 |
-| EcoCrop soil classes | pending re-seed | pending re-seed |
+| # | Version | P@1 | P@5 | NDCG@5 | Random P@K | Lift (P@5) |
+|---|---|---|---|---|---|---|
+| 1 | Defense | 0.5863 | 0.4857 | 0.5104 | 0.3327 | 1.46 |
+| 2 | Fixed label, OLD data | 0.6580 | 0.5556 | 0.5809 | 0.3525 | 1.58 |
+| 3 | Fixed label, NEW data | not recorded | 0.5134 | 0.5338 | 0.3993 | 1.29 |
+| 4 | EcoCrop soil classes | 0.7123 | 0.5705 | 0.6001 | 0.5297 | 1.08 |
 
 Baseline coverage per species:
 `docs/coverage_baseline_fixed_label_old_data.csv`. After re-seed:
