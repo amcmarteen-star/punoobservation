@@ -629,7 +629,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
           <h4 class="req-section-title">Where is the site?</h4>
 
           <div class="req-grid-2">
-            {{ place_picker(places=request_places, required=true,
+            {{ place_picker(places=request_places, required=true, locate=true,
                             star=' <span class="req-required">*</span>') }}
           </div>
 

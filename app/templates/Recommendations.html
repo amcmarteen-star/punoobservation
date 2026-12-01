@@ -832,6 +832,9 @@
           form.barangay.disabled = newBrgy.disabled;
           form.barangay.placeholder = newBrgy.placeholder;
           brgyCombo.reset(JSON.parse(newBrgyData.textContent), newBrgy.value);
+          // keep the page's copy current too ("Use my location" reads it)
+          const liveData = document.getElementById("barangay-data");
+          if (liveData) liveData.textContent = newBrgyData.textContent;
         }
         const newSlot = doc.getElementById("rec-count-slot");
         const slot = document.getElementById("rec-count-slot");
@@ -863,6 +866,25 @@
       url.search = new URLSearchParams(params).toString();
       return url.pathname + url.search;
     }
+
+    // "Use my location" (place-picker.js): the town's barangays load the
+    // same way as a typed pick, then the barangay goes in its box. The
+    // recommendations themselves wait for "Show recommendations".
+    const pickerRoot = document.getElementById("place-picker");
+    if (pickerRoot) pickerRoot.addEventListener("place:locate", async function (e) {
+      const m = e.detail.municipality, b = e.detail.barangay;
+      const fold = window.PlacePicker.fold;
+      const muni = muniCombo && JSON.parse(muniData.textContent)
+        .find(function (x) { return fold(x) === fold(m); });
+      if (!muni) return;
+      muniCombo.setChosen(muni);
+      if (brgyCombo) brgyCombo.reset([], "");
+      await load(urlFor({ municipality: muni }), { loadingText: "Loading barangays…" });
+      const names = JSON.parse((document.getElementById("barangay-data") || {}).textContent || "[]");
+      const brgy = names.find(function (x) { return fold(x) === fold(b); });
+      if (brgy && brgyCombo) brgyCombo.setChosen(brgy);
+      window.recSyncShowButton();
+    });
 
     window.recPickMunicipality = function (f) {
       if (brgyCombo) brgyCombo.reset([], "");
@@ -950,7 +972,8 @@
     {# The shared place picker. No places: this page fills the barangay
        list itself, by partial reload, when the municipality changes. #}
     {{ place_picker(municipalities=municipalities, barangays=barangays,
-                    selected_muni=selected_muni, selected_brgy=selected_brgy) }}
+                    selected_muni=selected_muni, selected_brgy=selected_brgy,
+                    locate=true) }}
 
     {# Only categories with tagged species are listed (purpose_choices in
        dashboard.recommendations), so the field is absent until then. #}

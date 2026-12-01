@@ -15,6 +15,9 @@
       loading. The element ids stay municipality / barangay so the page's
       partial reload keeps working.
 
+   locate=true adds a "Use my location" button: the browser's position,
+   looked up by /api/locate, fills both boxes. Nothing is submitted.
+
    Usage:
      {% from 'partials/_place_picker.html' import place_picker %}
      {{ place_picker(places=places, id_name='location_id', selected_id=...) }}
@@ -25,7 +28,7 @@
                       selected_id='', required=false, municipality_only=false,
                       muni_label='Municipality', brgy_label='Barangay',
                       field_class='um-field', star='', input_wrap='',
-                      clearable=false) %}
+                      clearable=false, locate=false) %}
 {% if places is not none and selected_id %}
   {% set found = places | selectattr('id', 'equalto', selected_id | int) | list %}
   {% if found %}{% set selected_muni = found[0].municipality %}{% set selected_brgy = found[0].barangay %}{% endif %}
@@ -50,6 +53,20 @@
   .place-combo-list li mark { background: none; color: inherit; font-weight: 700; padding: 0; }
   .place-combo-list li.place-combo-empty { cursor: default; color: var(--text-2, #6b7280); }
   .place-combo-list li.place-combo-empty:hover { background: none; }
+  .place-locate { display: flex; flex-direction: column; gap: 0.3rem; align-self: flex-end; }
+  .place-locate-btn {
+    display: inline-flex; align-items: center; gap: 0.4rem; min-height: 38px;
+    padding: 0.35rem 0.75rem; border: 1px solid var(--line, #d1d5db); border-radius: 8px;
+    background: var(--surface-1, #fff); color: var(--text-strong, #111827);
+    font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .place-locate-btn:hover { background: var(--surface-2, #f3f4f6); }
+  .place-locate-btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+  .place-locate-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .place-locate-msg { margin: 0; font-size: 0.8rem; color: var(--text-2, #6b7280); max-width: 22rem; }
+  .place-locate-msg:empty { display: none; }
+  .place-locate-msg.is-warn { color: var(--warn-text, #92400e); }
+  .place-locate-msg.is-error { color: var(--danger-text, #b91c1c); }
 </style>
 {% set joined = places is not none %}
 <div class="place-picker" {% if joined %}data-place-picker{% endif %}
@@ -96,6 +113,20 @@
     {% if not joined %}
     <script type="application/json" id="{{ prefix }}barangay-data">{{ (barangays or []) | map(attribute='barangay') | list | tojson }}</script>
     {% endif %}
+  </div>
+  {% endif %}
+
+  {% if locate %}
+  <div class="place-locate">
+    <button type="button" class="place-locate-btn" data-role="locate"
+            title="Fill in your municipality and barangay from this device's location">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        <circle cx="12" cy="12" r="7"/></svg>
+      <span class="place-locate-text">Use my location</span>
+    </button>
+    <p class="place-locate-msg" data-role="locate-msg" role="status" aria-live="polite"></p>
   </div>
   {% endif %}
 </div>

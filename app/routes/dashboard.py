@@ -291,6 +291,26 @@ def _request_places():
             for l in q.order_by(Location.municipality, Location.barangay)]
 
 
+@dashboard_bp.route('/api/locate')
+def locate_point():
+    """
+    "Use my location": the municipality and barangay a GPS point is in.
+    Open to everyone, like the map's outlines (Register uses the picker
+    too). The page fills its boxes; the person still confirms and submits.
+    """
+    from app.services.locate import locate
+    try:
+        lat = float(request.args.get('lat', ''))
+        lng = float(request.args.get('lng', ''))
+    except ValueError:
+        return jsonify({'found': False,
+                        'message': 'Send lat and lng as numbers.'}), 400
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return jsonify({'found': False,
+                        'message': 'That is not a valid position.'}), 400
+    return jsonify(locate(current_app.static_folder, lat, lng))
+
+
 @dashboard_bp.route('/api/municipality/<name>')
 def municipality_info(name):
     if not can_see_municipality(name):

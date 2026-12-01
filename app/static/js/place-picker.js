@@ -306,5 +306,93 @@
     attachAll();
   }
 
+  // ---- "Use my location" (the macro's locate=true) -----------------------
+  // The browser's position goes to /api/locate, which names the barangay
+  // it falls in. Both boxes are filled; nothing is submitted, so the
+  // person checks the place and continues as usual.
+  //   Joined pickers: filled with setByName, then place:municipality and
+  //   place:barangay fire as if the person had picked them.
+  //   Other pickers (Species Recommendation): a place:locate event
+  //   {municipality, barangay} on the root; the page fills its own boxes.
+  const LOCATE_MSG = {
+    insecure: "Location only works on a secure (https) page. Pick the place by hand.",
+    unsupported: "This browser cannot share your location. Pick the place by hand.",
+    denied: "Location permission was denied. Allow it in your browser settings, or pick the place by hand.",
+    failed: "Your location could not be found. Try again, or pick the place by hand.",
+    approx: "Approximate location, please check.",
+    notListed: "is not one of the places you can choose here. Pick the place by hand.",
+  };
+
+  function locateMessage(root, text, tone) {
+    const msg = root.querySelector('[data-role="locate-msg"]');
+    if (!msg) return;
+    msg.textContent = text || "";
+    msg.className = "place-locate-msg" + (tone ? " is-" + tone : "");
+  }
+
+  function fillFrom(root, place) {
+    if (root.hasAttribute("data-place-picker")) {
+      const picker = get(root);
+      const got = picker.setByName(place.municipality, place.barangay);
+      if (!got.municipality || !got.barangay) {
+        picker.clear();
+        return false;
+      }
+      root.dispatchEvent(new CustomEvent("place:municipality",
+        { detail: { municipality: picker.municipality() } }));
+      root.dispatchEvent(new CustomEvent("place:barangay", {
+        detail: { municipality: picker.municipality(),
+                  barangay: picker.barangay(), id: picker.id() } }));
+      return true;
+    }
+    root.dispatchEvent(new CustomEvent("place:locate", {
+      detail: { municipality: place.municipality, barangay: place.barangay } }));
+    return true;
+  }
+
+  function useMyLocation(btn) {
+    const root = btn.closest(".place-picker");
+    if (!root) return;
+    if (!window.isSecureContext) { locateMessage(root, LOCATE_MSG.insecure, "error"); return; }
+    if (!navigator.geolocation) { locateMessage(root, LOCATE_MSG.unsupported, "error"); return; }
+
+    btn.setAttribute("aria-busy", "true");
+    btn.disabled = true;
+    locateMessage(root, "Finding your location…");
+    function done() { btn.removeAttribute("aria-busy"); btn.disabled = false; }
+
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      const c = pos.coords;
+      fetch("/api/locate?lat=" + encodeURIComponent(c.latitude)
+            + "&lng=" + encodeURIComponent(c.longitude),
+            { headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.json(); })
+        .then(function (place) {
+          done();
+          if (!place.found) { locateMessage(root, place.message || LOCATE_MSG.failed, "error"); return; }
+          const where = place.barangay + ", " + place.municipality;
+          if (!fillFrom(root, place)) {
+            locateMessage(root, where + " " + LOCATE_MSG.notListed, "error");
+            return;
+          }
+          if (c.accuracy > 1000) {
+            locateMessage(root, LOCATE_MSG.approx + " (" + where + ", within about "
+              + (c.accuracy / 1000).toFixed(1) + " km)", "warn");
+          } else {
+            locateMessage(root, "Filled in: " + where + ". Please check it.");
+          }
+        })
+        .catch(function () { done(); locateMessage(root, LOCATE_MSG.failed, "error"); });
+    }, function (err) {
+      done();
+      locateMessage(root, err && err.code === 1 ? LOCATE_MSG.denied : LOCATE_MSG.failed, "error");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target.closest && e.target.closest('[data-role="locate"]');
+    if (btn) { e.preventDefault(); useMyLocation(btn); }
+  });
+
   window.PlacePicker = { makeCombo: makeCombo, get: get, fold: fold };
 })();

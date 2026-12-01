@@ -198,6 +198,14 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(visits_bp)
 
+    # "Use my location" reads the barangay outlines (2.4 MB of GeoJSON)
+    # once. Start that now, off the main thread, so the first request
+    # does not wait and startup is not slowed.
+    import threading
+    from app.services.locate import _features
+    threading.Thread(target=_features, args=(app.static_folder,),
+                     daemon=True).start()
+
     with app.app_context():
         from app import models
 
