@@ -67,6 +67,27 @@ Baseline coverage per species:
   (`reforestation_record.tree_id`, `species_category.species_id`).
   On 2026-11-28 none of them had references. Re-check before deleting.
 
+## Barangay names: map files vs database
+
+- No PostGIS (dropped on purpose). Barangay outlines are the GeoJSON
+  files in `app/static/geojson/`; they are joined to `location` rows by
+  name with `place_key()` (`app/utils/jurisdiction.py`). All 1,365 map
+  barangays match (2026-12-01).
+- **Burgos "Pao"** has a `location` row (3 simulated sites) but no map
+  outline. Left as is.
+- **Umingan "Barangays that are Within Banila River"** looks like a junk
+  row, but site 75 (CENRO Urdaneta, not simulated) uses it, so it was not
+  made inactive. Move that site to the right barangay before retiring it.
+
+## Future work
+
+- **"Use my location"** in the shared place picker: browser geolocation,
+  then point-in-polygon on the barangay GeoJSON fills Municipality and
+  Barangay for the user to confirm. About 5-7 hours, no new library: the
+  point-in-polygon code is already in `app/static/js/request-mode.js`
+  (`ringContains`, `featureContains`, `placeFeature`), and the name join
+  already exists (`place_key()`; the JS normalizers strip spaces).
+
 ## Pending: Step 3 FAQ / tour update
 
 - The Purpose filter now shows **Fuel wood** (14 species) beside Timber

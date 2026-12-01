@@ -250,7 +250,13 @@ def place_key(municipality, barangay):
     "Luciente II", "Luciente 2" and "Luciente2.0" are one place.
     """
     def expand(s):
-        s = str(s or "").lower().strip()
+        s = str(s or "").strip()
+        # The map files also glue the numeral on: "ZoneI", "PoblacionIV",
+        # "PoblacionZoneIII". A capital numeral right after a lowercase
+        # letter is split off first, before lowercasing, so a name that
+        # merely ends in i/v/x ("Bani", "Malasiqui") is left alone.
+        s = re.sub(r"(?<=[a-z])(I{1,3}|IV|VI{0,3}|IX|X)$", r" \1", s)
+        s = s.lower()
         s = re.sub(r"\bsta\b\.?", "santa", s)
         s = re.sub(r"\bsto\b\.?", "santo", s)
         s = re.sub(r"(\d+)\.0+\b", r"\1", s)

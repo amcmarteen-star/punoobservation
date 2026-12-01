@@ -1,9 +1,10 @@
 Flask>=3.0.0
 Flask-SQLAlchemy>=3.1.1
 psycopg2-binary>=2.9.9
-GeoAlchemy2>=0.14.0
 Werkzeug>=3.0.0 #security password hashing
 Pillow>=10.0.0 #for extracting data from photos(gps cam)
+# No PostGIS / GeoAlchemy: dropped on purpose. Points are lat/lng columns;
+# boundaries are GeoJSON files drawn in Leaflet.
 
 # open terminal
 # pip install -r requirements.txt

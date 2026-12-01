@@ -1,7 +1,6 @@
 # app/models.py
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
-# from geoalchemy2 import Geometry
 from app.extensions import db
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -168,7 +167,6 @@ class Site(db.Model):
     boundary_source_visit_id = db.Column(db.Integer, nullable=True)
     boundary_area_ha = db.Column(db.Float, nullable=True)
     boundary_captured_at = db.Column(db.DateTime, nullable=True)
-    # land_map_boundary = db.Column(Geometry('POLYGON', srid=4326), nullable=True)
     date_established = db.Column(db.Date, nullable=False, default=datetime.utcnow)
     site_status = db.Column(db.String(50), nullable=False, default='Active')
     # Simulated: see Organization.is_simulated.
