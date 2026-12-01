@@ -373,6 +373,17 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
 
 {% set is_all = status_filter == 'all' %}
 
+<!-- ============ TABS (members of an organization) ============ -->
+{% set tab_arg = 'org' if tab == 'org' else none %}
+{% if in_org %}
+<nav class="req-tabs" aria-label="Whose requests">
+  <a href="{{ url_for('dashboard.requests_page', status=status_filter) }}"
+     class="req-tab {% if tab != 'org' %}is-active{% endif %}" {% if tab != 'org' %}aria-current="page"{% endif %}>My requests</a>
+  <a href="{{ url_for('dashboard.requests_page', tab='org', status=status_filter) }}"
+     class="req-tab {% if tab == 'org' %}is-active{% endif %}" {% if tab == 'org' %}aria-current="page"{% endif %}>Organization requests</a>
+</nav>
+{% endif %}
+
 <!-- ============ STATUS FILTER ============ -->
 <!-- Pending is the default; the route sends status_filter='Pending' when
      no ?status= is given. -->
@@ -390,12 +401,12 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
     </button>
     <div id="req-filter-menu" class="um-filter-menu um-filter-menu-end">
       {% for label, n in counts.items() %}
-        <a href="{{ url_for('dashboard.requests_page', status=label) }}"
+        <a href="{{ url_for('dashboard.requests_page', status=label, tab=tab_arg) }}"
            class="{% if status_filter == label %}active{% endif %}">
           {{ label }} <span class="um-filter-count">{{ n }}</span>
         </a>
       {% endfor %}
-      <a href="{{ url_for('dashboard.requests_page', status='all') }}"
+      <a href="{{ url_for('dashboard.requests_page', status='all', tab=tab_arg) }}"
          class="{% if is_all %}active{% endif %}">
         All requests <span class="um-filter-count">{{ total_count }}</span>
       </a>
@@ -403,6 +414,63 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
   </div>
 </div>
 
+{% if tab == 'org' %}
+<!-- ============ ORGANIZATION REQUESTS TABLE ============ -->
+{# Every request of the member's organization, all statuses, newest first.
+   Read-only: the request page holds the details (contacts only for the
+   requester, leaders and the CENRO) and the leaders' decisions. #}
+<div class="um-table-card">
+  {% if my_requests %}
+  <div class="sites-scroll-wrap">
+    <table class="um-table um-stack sites-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Location</th>
+          <th>Type</th>
+          <th>Sent by</th>
+          <th>Status</th>
+          <th>Submitted</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
+        {% for r in my_requests %}
+        {{ date_head(dh, r.date_submitted, 7) }}
+        <tr>
+          <td data-label="Request">#{{ r.request_id }}</td>
+          <td data-label="Location">{{ (r.location.barangay ~ ', ' ~ r.location.municipality) if r.location else '—' }}</td>
+          <td data-label="Type">{{ r.request_type }}</td>
+          <td data-label="Sent by">{{ r.requester.username if r.requester else 'unknown' }}</td>
+          <td data-label="Status"><span class="um-status">{{ r.status|request_label }}</span></td>
+          <td data-label="Submitted">{{ r.date_submitted|time_ph }}</td>
+          <td data-label="">
+            {% if is_org_leader and r.status == 'Pending Org Approval' %}
+            <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'org-requests'}) }}">Review</a>
+            {% else %}
+            <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'org-requests'}) }}">View</a>
+            {% endif %}
+            {% if is_org_leader and r.status == 'Submitted' and not r.created_site %}
+            <form method="POST" action="{{ url_for('organization.org_withdraw_request', request_id=r.request_id) }}"
+                  style="display:inline" onsubmit="return confirm('Withdraw this request from the CENRO? The CENRO is told.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="um-btn-ghost req-withdraw">Withdraw</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="req-org-empty">No requests from your organization{% if status_filter != 'all' %} with this status{% endif %}.</p>
+  {% endif %}
+</div>
+
+{% else %}
 <!-- ============ MY REQUESTS TABLE ============ -->
 <div class="um-table-card">
   {% if my_requests %}
@@ -540,6 +608,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
   </div>
   {% endif %}
 </div>
+
+{% endif %}
 
 <!-- ============ CANCEL REQUEST CONFIRMATION ============ -->
 <div class="um-modal-overlay" id="req-cancel-modal">

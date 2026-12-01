@@ -223,6 +223,8 @@
     color: var(--text-heading);
   }
 
+  .om-all-link { margin: 0 0 0.75rem; font-size: 0.86rem; }
+  .om-all-link a { font-weight: 600; color: var(--brand-text); }
   .om-request-summary { margin: 0.5rem 0 0.35rem; font-size: 0.88rem; color: var(--text-body); }
   .om-review-link { font-size: 0.86rem; font-weight: 700; color: var(--brand-text); text-decoration: none; }
   .om-review-link:hover { text-decoration: underline; }
@@ -399,6 +401,9 @@
     <h3>Site requests from members</h3>
     <span class="om-count {% if org_requests %}is-alert{% endif %}">{{ org_requests|length }}</span>
   </div>
+  {# The organization's full request history, every status, lives on the
+     Request Reforestation Site page. #}
+  <p class="om-all-link"><a href="{{ url_for('dashboard.requests_page', tab='org', status='all') }}">All organization requests &rarr;</a></p>
   {% if org_requests %}
     {% for r in org_requests %}
     <article class="om-request">

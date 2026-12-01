@@ -307,6 +307,15 @@
 </div>
 {% endif %}
 
+{% if org_member %}
+{# Members of an organization: all sites, or only their organization's. #}
+<nav class="req-tabs" aria-label="Which sites">
+  <a href="{{ url_for('dashboard.Reforestation_sites') }}" class="req-tab {% if not ours %}is-active{% endif %}"
+     {% if not ours %}aria-current="page"{% endif %}>All sites</a>
+  <a href="{{ url_for('dashboard.Reforestation_sites', ours=1) }}" class="req-tab {% if ours %}is-active{% endif %}"
+     {% if ours %}aria-current="page"{% endif %}>Our organization's sites</a>
+</nav>
+{% endif %}
 <div class="um-table-card dt-card">
     {% if ns.sites %}
     <div class="dt-toolbar">

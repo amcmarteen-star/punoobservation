@@ -407,6 +407,14 @@ def Reforestation_sites():
         .order_by(Location.municipality, Location.barangay, Site.site_name)
     )
     q = scope_sites(q)
+    # "Our organization's sites": for an active member of an organization,
+    # only the sites that organization holds (?ours=1).
+    me = db.session.get(User, session.get('user_id'))
+    org_member = bool(me and me.organization_id and me.org_status == 'active'
+                      and me.role == 'normal_user')
+    ours = org_member and request.args.get('ours') == '1'
+    if ours:
+        q = q.filter(Site.organization_id == me.organization_id)
     # Archived sites (closed as not suitable) are left out; the page says
     # how many and where to find them.
     archived_count = q.filter(Site.site_status == 'Not Suitable').count()
@@ -431,6 +439,7 @@ def Reforestation_sites():
     export_has_no_year = any(s.year_contracted is None for s in sites)
 
     return render_template('Sites.html', grouped=grouped, site_totals=site_totals, scope = scope_label(),
+                           org_member=org_member, ours=ours,
                            archived_count=archived_count,
                            export_years=export_years,
                            export_has_no_year=export_has_no_year)
@@ -1739,9 +1748,21 @@ def requests_page():
     # what is still waiting. Approved, Rejected and All are one click away.
     status_filter = request.args.get('status', 'Pending')
 
+    # Two tabs for an active member of an organization: their own requests,
+    # and every request of the organization (read-only for members; leaders
+    # act on the request page). Forwarded requests stay here through every
+    # later status, because they keep the organization's id.
+    me = db.session.get(User, user_id)
+    in_org = bool(me and me.organization_id and me.org_status == 'active')
+    tab = 'org' if (request.args.get('tab') == 'org' and in_org) else 'mine'
+    is_leader = in_org and me.org_role == 'leader'
+
     def base():
-        """The caller's own requests. Used for the table and every count,
+        """The rows of the open tab. Used for the table and every count,
         so the filter counts can never disagree with the rows."""
+        if tab == 'org':
+            return Request.query.filter(
+                Request.organization_id == me.organization_id)
         return Request.query.filter_by(user_id=user_id)
 
     query = base()
@@ -1773,6 +1794,9 @@ def requests_page():
         request_block=member_block,
         municipalities=municipalities,
         my_requests=my_requests,
+        tab=tab,
+        in_org=in_org,
+        is_org_leader=is_leader,
         counts=counts,
         total_count=base().count(),
         status_filter=status_filter,

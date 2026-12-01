@@ -6793,3 +6793,31 @@ tr.date-head > th {
 .notif-icon.type-request { background: var(--info-bg); color: var(--info-strong); }
 .notif-icon.type-visit { background: var(--warn-bg); color: var(--warn-strong); }
 .notif-icon.type-membership { background: var(--surface-3); color: var(--text-body); }
+
+/* Request Reforestation Site: "My requests" | "Organization requests" */
+.req-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.req-tab {
+    padding: 0.55rem 0.9rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--text-2);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.req-tab:hover { color: var(--text-heading); }
+
+.req-tab.is-active {
+    color: var(--brand-text);
+    border-bottom-color: var(--brand-solid);
+}
+
+.req-org-empty { margin: 0; padding: 1.25rem; color: var(--text-2); }
+.req-withdraw { color: var(--danger-strong); }
