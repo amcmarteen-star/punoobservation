@@ -519,4 +519,44 @@ def request_view(req):
         'boundary': boundary,
         'outline': outline,
         'planting_type': planting_type_label(req.planting_density_per_ha),
+        'species': suitable_species(req),
     }
+
+
+def planting_purposes(density_per_ha):
+    """The recommender purposes of the planting types behind a saved
+    density ([] for none, or a custom spacing). Agroforestry and Bamboo
+    share 4 m x 5 m, so that density gives both."""
+    if not density_per_ha:
+        return []
+    return [t['purpose'] for t in PLANTING_TYPES.values()
+            if round(10000 / (t['row_m'] * t['plant_m'])) == density_per_ha]
+
+
+def suitable_species(req):
+    """
+    "Suitable species for this site" on the request detail page. Worked
+    out again now, with the form's own rule (suggest_species: in every
+    reference range, rank order, top 5), for the request's barangay and
+    planting type. Nothing is stored: the list follows the current
+    reference data.
+
+    Returns [{'purpose': label or None, 'names': [...], 'message': str or
+    None}], one group per purpose; no planting type gives one group over
+    every purpose. [] when the barangay is unknown.
+    """
+    if req.location is None:
+        return []
+    from app.routes.dashboard import suggest_species
+    from app.services.recommender import PURPOSE_ALL
+    purposes = planting_purposes(req.planting_density_per_ha) or [PURPOSE_ALL]
+    groups = []
+    for purpose in purposes:
+        r = suggest_species(req.location, purpose, range_filter=True)
+        groups.append({
+            'purpose': None if purpose == PURPOSE_ALL else purpose,
+            'names': [(x.get('specie_name'), x.get('scientific_name'))
+                      for x in (r.get('recommendations') or [])],
+            'message': r.get('reason') or r.get('note'),
+        })
+    return groups

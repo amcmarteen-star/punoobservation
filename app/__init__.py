@@ -198,6 +198,20 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(visits_bp)
 
+    # Request documents (letters, IDs, land papers) are private: they are
+    # served only through dashboard.request_document, which checks who
+    # may see the request. The public static path to them is closed.
+    from flask import abort as _abort, request as _request
+
+    @app.before_request
+    def _hide_request_documents():
+        import posixpath
+        # normalised first, so "/static/uploads/x/../requests/..." and
+        # backslashes cannot walk around the check
+        path = posixpath.normpath(_request.path.replace(chr(92), '/')).lower()
+        if path.startswith('/static/uploads/requests/'):
+            _abort(404)
+
     # "Use my location" reads the barangay outlines (2.4 MB of GeoJSON)
     # once. Start that now, off the main thread, so the first request
     # does not wait and startup is not slowed.

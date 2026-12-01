@@ -117,7 +117,7 @@ def run_request_page(app, s):
     expected = ['New Planting Site', 'Bacag, Villasis', '19.0 ha', 'drawn on the map',
                 'Timber (2 m × 3 m)', '1,667 seedlings per ha', '31,673',
                 'Public land', 'Grassland', 'Hillside above the creek',
-                'not stored', 'Juan dela Cruz', '09171234567',
+                'Suitable species for this site', 'Juan dela Cruz', '09171234567',
                 'juan.contact@synthetic.test', 'endorsement.pdf', 'id="rs-map"']
 
     viewers = {

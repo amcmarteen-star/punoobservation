@@ -301,6 +301,27 @@
     modal.querySelector("[data-pp-modal-close]").focus();
   }
 
+  // The same larger view for a photo already on the server (a stored
+  // request document), by URL instead of a picked File.
+  function openUrl(url, name) {
+    modal = modal || document.getElementById("pp-modal");
+    if (!modal || !url) return;
+    var img = modal.querySelector("[data-pp-modal-img]");
+    img.src = url;
+    img.alt = name || "";
+    modal.querySelector("[data-pp-modal-name]").textContent = name || "";
+    modal.hidden = false;
+    modal.querySelector("[data-pp-modal-close]").focus();
+  }
+
+  // Buttons marked data-pp-open="<url>" open it (request documents). A
+  // button, not a link, so there is no navigation to stop.
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("button[data-pp-open]");
+    if (!t) return;
+    openUrl(t.getAttribute("data-pp-open"), t.getAttribute("data-pp-name"));
+  });
+
   function closeModal() {
     if (!modal || modal.hidden) return;
     modal.hidden = true;
@@ -327,7 +348,8 @@
     init: init,
     findDuplicates: findDuplicates,
     shortName: shortName,
-    counterText: counterText
+    counterText: counterText,
+    openUrl: openUrl
   };
 
   if (document.readyState === "loading") {

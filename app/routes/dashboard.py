@@ -816,27 +816,37 @@ def api_recommend_by_name():
     except ValueError as e:
         return jsonify({"found": False, "reason": str(e)}), 400
 
-    result = recommend_for_location(location, top_k=5, purpose=purpose)
+    return jsonify(suggest_species(location, purpose))
 
-    # With a purpose (the request form), suggest only species that fit
-    # the barangay: inside every reference range, by is_within_ranges(),
-    # the same rule as the evaluation label and the hard filter. They
-    # keep their cosine order. Without a purpose nothing is dropped; the
-    # full ranking marks the misfits instead.
-    if purpose != PURPOSE_ALL and result.get("found"):
+
+def suggest_species(location, purpose=PURPOSE_ALL, range_filter=None):
+    """
+    The New Request form's species suggestion, also shown again on the
+    request detail page ("Suitable species for this site").
+
+    With a purpose, only species that fit the barangay are suggested:
+    inside every reference range, by is_within_ranges(), the same rule as
+    the evaluation label and the hard filter. They keep their cosine
+    order, top 5. Without a purpose nothing is dropped (the full ranking
+    marks the misfits instead), unless range_filter=True.
+    """
+    result = recommend_for_location(location, top_k=5, purpose=purpose)
+    if range_filter is None:
+        range_filter = purpose != PURPOSE_ALL
+    if range_filter and result.get("found"):
         fit = [r for r in result["all_scores"] if r["within_all_ranges"]]
         result["recommendations"] = fit[:5]
         result["fitting_species"] = len(fit)
-        what = purpose.lower()
-        if not reference_species(purpose):
+        what = purpose.lower() if purpose != PURPOSE_ALL else ""
+        if purpose != PURPOSE_ALL and not reference_species(purpose):
             result["reason"] = f"No {what} species in our reference list yet."
         elif not fit:
-            result["reason"] = (f"No {what} species in our list fit this "
-                                f"barangay's conditions.")
+            result["reason"] = (f"No {what + ' ' if what else ''}species in our "
+                                f"list fit this barangay's conditions.")
         elif len(fit) < 5:
-            result["note"] = (f"Only {len(fit)} {what} species in our list "
-                              f"fit this barangay's conditions.")
-    return jsonify(result)
+            result["note"] = (f"Only {len(fit)} {what + ' ' if what else ''}species "
+                              f"in our list fit this barangay's conditions.")
+    return result
 
 
 @dashboard_bp.route('/api/species-evaluation/<int:tree_id>')
@@ -1940,6 +1950,54 @@ def resubmit_request(request_id):
         flash("Not attached (images and PDF only): " + ", ".join(rejected),
               "warning")
     return redirect(back)
+
+
+def can_open_document(user, req):
+    """Who may open a request's documents: whoever may see the request
+    (the requester, the organization's members and leaders, the covering
+    CENRO, the province), plus a field officer of the covering CENRO, who
+    reads them on the site visit pages."""
+    if can_see_request(user, req):
+        return True
+    municipality = req.location.municipality if req.location else None
+    return (user is not None and user.role == 'field_officer'
+            and user.cenro is not None
+            and cenro_for_municipality(municipality) == user.cenro)
+
+
+# Opened in the browser; any other type is downloaded, never rendered.
+INLINE_DOCUMENT_TYPES = ('application/pdf', 'image/jpeg', 'image/png',
+                         'image/webp', 'image/gif')
+
+
+@dashboard_bp.route('/requests/documents/<int:attachment_id>')
+@login_required
+def request_document(attachment_id):
+    """
+    A request's document, served only to those who may see the request.
+    The files stay under static/uploads/requests/, but the public static
+    path to them is closed (app/__init__.py), so this is the only way in.
+    ?download=1 asks for a download instead of a view.
+    """
+    from flask import send_file
+    att = db.session.get(RequestAttachment, attachment_id)
+    if att is None:
+        abort(404)
+    user = db.session.get(User, session.get('user_id'))
+    if not can_open_document(user, att.request):
+        abort(403)
+    root = os.path.abspath(current_app.static_folder)
+    path = os.path.abspath(os.path.join(root, att.file_url))
+    if not path.startswith(root + os.sep) or not os.path.isfile(path):
+        abort(404)
+    mime = att.mime_type or 'application/octet-stream'
+    inline = mime in INLINE_DOCUMENT_TYPES and not request.args.get('download')
+    resp = send_file(path, mimetype=mime, as_attachment=not inline,
+                     download_name=att.original_name or os.path.basename(path),
+                     max_age=0)
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
 
 
 @dashboard_bp.route('/requests/<int:request_id>')

@@ -147,7 +147,7 @@
   <p class="sv-label">Supporting documents</p>
   <ul class="sv-docs">
     {% for a in req.attachments %}
-    <li><a href="{{ url_for('static', filename=a.file_url) }}" target="_blank" rel="noopener">{{ a.original_name or 'document' }}</a></li>
+    <li><a href="{{ url_for('dashboard.request_document', attachment_id=a.attachment_id) }}" target="_blank" rel="noopener">{{ a.original_name or 'document' }}</a></li>
     {% endfor %}
   </ul>
   {% endif %}

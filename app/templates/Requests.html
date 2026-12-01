@@ -465,7 +465,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
           <td>
             {% if r.attachments %} {% for a in r.attachments %}
             <a
-              href="{{ url_for('static', filename=a.file_url) }}"
+              href="{{ url_for('dashboard.request_document', attachment_id=a.attachment_id) }}"
               target="_blank"
               class="d-block small"
             >

@@ -194,7 +194,7 @@
       <p class="um-field-hint mt-3 mb-0">Supporting documents</p>
       <ul class="cs-docs">
         {% for a in attachments %}
-        <li><a href="{{ url_for('static', filename=a.file_url) }}" target="_blank" rel="noopener">{{ a.original_name or 'document' }}</a></li>
+        <li><a href="{{ url_for('dashboard.request_document', attachment_id=a.attachment_id) }}" target="_blank" rel="noopener">{{ a.original_name or 'document' }}</a></li>
         {% endfor %}
       </ul>
       {% endif %}
