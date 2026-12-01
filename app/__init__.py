@@ -51,6 +51,8 @@ def create_app():
     app.jinja_env.globals['notification_url'] = notification_url
     from app.services.notification_links import notification_icon
     app.jinja_env.globals['notification_icon'] = notification_icon
+    from app.services.request_site import planting_type_label
+    app.jinja_env.globals['planting_type_label'] = planting_type_label
     app.jinja_env.globals['area_label'] = area_label
 
     # Role words, one source: app/utils/roles.py.

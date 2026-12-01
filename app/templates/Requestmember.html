@@ -72,6 +72,15 @@
 
   .rm-actions { margin-top: 1rem; }
   .rm-org-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .rm-decide { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+  .rm-decide > form { margin: 0; }
+  .rm-choice > summary { list-style: none; }
+  .rm-choice > summary::-webkit-details-marker { display: none; }
+  .rm-choice[open] { flex-basis: 100%; }
+  .rm-choice[open] > summary { box-shadow: inset 0 0 0 2px currentColor; }
+  .rm-choice form { display: grid; gap: 0.4rem; margin-top: 0.6rem; max-width: 36rem; }
+  .rm-choice label { font-size: 0.85rem; font-weight: 600; color: var(--text-heading); }
+  .rm-choice textarea { width: 100%; }
   .rm-btn-primary { background: var(--brand-solid); border-color: transparent; color: #fff; cursor: pointer; }
   .rm-btn-primary:hover { background: var(--ok-solid); color: #fff; }
   .rm-btn-danger { border-color: var(--danger-solid); color: var(--danger-strong); cursor: pointer; }
@@ -103,11 +112,12 @@
 
 {% block content %}
 {% set st_class = 'st-' ~ (req.status|lower|replace(' ','-')) %}
-{% set back_url = url_for('admin.review_request_detail', request_id=req.request_id) if staff else url_for('dashboard.requests_page') %}
+{% set back_url = url_for('admin.review_request_detail', request_id=req.request_id) if staff else back_link.url %}
 
-<a href="{{ url_for('dashboard.requests_page') if not staff else url_for('admin.review_requests') }}" class="rm-back">
+{# Back to where the user came from (back_link, chosen by the route). #}
+<a href="{{ back_link.url }}" class="rm-back">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-  {% if staff %}All requests{% else %}My requests{% endif %}
+  {{ back_link.label }}
 </a>
 
 <header class="rm-head">
@@ -137,22 +147,44 @@
 
     {# The organization's leaders act here. Members only read. #}
     {% if is_org_leader and req.status == 'Pending Org Approval' %}
+    {# Forward is the main action. Return and Reject each open their own
+       labelled reason field, only when chosen (details: no script needed). #}
     <section class="rs-card rm-org-actions" aria-labelledby="rm-org-title">
       <h3 id="rm-org-title">Your decision as leader</h3>
-      <form method="POST" action="{{ url_for('organization.org_request_action', request_id=req.request_id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="request">
-        <div class="um-field">
-          <label for="org-note">Note <span class="text-secondary small">(required to return or reject)</span></label>
-          <textarea id="org-note" name="note" rows="2"
-                    placeholder="What the member should change, or why it is rejected."></textarea>
-        </div>
-        <div class="rm-org-buttons">
-          <button type="submit" name="action" value="forward" class="rm-btn rm-btn-primary">Forward to CENRO</button>
-          <button type="submit" name="action" value="return" class="rm-btn" data-needs-note>Return for changes</button>
-          <button type="submit" name="action" value="reject" class="rm-btn rm-btn-danger" data-needs-note>Reject</button>
-        </div>
-      </form>
+      <div class="rm-decide">
+        <form method="POST" action="{{ url_for('organization.org_request_action', request_id=req.request_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="request">
+            <input type="hidden" name="from" value="{{ request.args.get('from', '') }}">
+          <input type="hidden" name="action" value="forward">
+          <button type="submit" class="rm-btn rm-btn-primary">Forward to CENRO</button>
+        </form>
+        <details class="rm-choice" name="rm-decision">
+          <summary class="rm-btn">Return for changes</summary>
+          <form method="POST" action="{{ url_for('organization.org_request_action', request_id=req.request_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="request">
+            <input type="hidden" name="from" value="{{ request.args.get('from', '') }}">
+            <input type="hidden" name="action" value="return">
+            <label for="rm-return-note">What should the member change?</label>
+            <textarea id="rm-return-note" name="note" rows="2" required></textarea>
+            <button type="submit" class="rm-btn">Send back to the member</button>
+          </form>
+        </details>
+        <details class="rm-choice" name="rm-decision">
+          <summary class="rm-btn rm-btn-danger">Reject</summary>
+          <form method="POST" action="{{ url_for('organization.org_request_action', request_id=req.request_id) }}"
+                onsubmit="return confirm('Reject this request? This cannot be undone.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="request">
+            <input type="hidden" name="from" value="{{ request.args.get('from', '') }}">
+            <input type="hidden" name="action" value="reject">
+            <label for="rm-reject-note">Reason for rejecting (the member sees it)</label>
+            <textarea id="rm-reject-note" name="note" rows="2" required></textarea>
+            <button type="submit" class="rm-btn rm-btn-danger">Reject request</button>
+          </form>
+        </details>
+      </div>
     </section>
     {% elif is_org_leader and req.status == 'Submitted' and not req.created_site %}
     <section class="rs-card rm-org-actions" aria-labelledby="rm-withdraw-title">
@@ -175,7 +207,7 @@
         Open in Review Requests
         {% else %}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-        Back to my requests
+        {{ back_link.label }}
         {% endif %}
       </a>
     </div>

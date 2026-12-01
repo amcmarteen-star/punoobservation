@@ -223,6 +223,9 @@
     color: var(--text-heading);
   }
 
+  .om-request-summary { margin: 0.5rem 0 0.35rem; font-size: 0.88rem; color: var(--text-body); }
+  .om-review-link { font-size: 0.86rem; font-weight: 700; color: var(--brand-text); text-decoration: none; }
+  .om-review-link:hover { text-decoration: underline; }
   .om-request-sub {
     margin: 0.2rem 0 0;
     font-size: 0.8rem;
@@ -372,7 +375,7 @@
     <p>Making a new link stops the old one from working.</p>
     <form method="POST"
           action="{{ url_for('organization.regenerate_token', org_id=org.organization_id) }}"
-          onsubmit="return confirm('Make a new link? The old link will stop working.');">
+          onsubmit="return confirm('Make a new link? The current link will stop working.');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="um-btn-cancel om-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
@@ -408,46 +411,17 @@
         </div>
         <span class="om-status">{{ r.status|request_label }}</span>
       </div>
-      {% if r.description %}<p class="om-request-body">{{ r.description }}</p>{% endif %}
-      {% if r.attachments %}
-      <div class="om-files">
-        {% for a in r.attachments %}
-        <a class="om-chip" href="{{ url_for('dashboard.request_document', attachment_id=a.attachment_id) }}" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
-          {{ a.original_name or 'document' }}
-        </a>
-        {% endfor %}
-      </div>
-      {% endif %}
-      {% if r.org_review_note %}<p class="om-note"><strong>Note:</strong> {{ r.org_review_note }}</p>{% endif %}
-      {% if r.status == 'Pending Org Approval' and can_approve %}
-      <div class="om-decide">
-        <form method="POST" action="{{ url_for('organization.org_request_action', request_id=r.request_id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="action" value="forward">
-          <button type="submit" class="um-btn-confirm om-btn">Forward to CENRO</button>
-        </form>
-        <form method="POST" action="{{ url_for('organization.org_request_action', request_id=r.request_id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="action" value="return">
-          <input type="text" name="note" class="om-input" required
-                 placeholder="What should the member change?" aria-label="What should the member change?">
-          <button type="submit" class="um-btn-cancel om-btn">Return for changes</button>
-        </form>
-        <form method="POST" action="{{ url_for('organization.org_request_action', request_id=r.request_id) }}"
-              onsubmit="return confirm('Reject this request? This cannot be undone.');">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="action" value="reject">
-          <input type="text" name="note" class="om-input" required
-                 placeholder="Reason (the member sees it)" aria-label="Reason for rejecting">
-          <button type="submit" class="um-btn-cancel om-btn">Reject</button>
-        </form>
-      </div>
-      {% elif r.status == 'Pending Org Approval' %}
-      <p class="om-wait">Waiting for the organization's leader.</p>
-      {% else %}
-      <p class="om-wait">Returned. Waiting for the member to add the documents.</p>
-      {% endif %}
+      {# One line here; the decision is made on the request page, where the
+         leader sees everything the member sent. #}
+      {% set pt = planting_type_label(r.planting_density_per_ha) %}
+      <p class="om-request-summary">
+        {{ pt or 'No planting type' }}
+        &middot; {% if r.proposed_area_ha or r.boundary_area_ha %}{{ r.proposed_area_ha or ('%.2f'|format(r.boundary_area_ha)) }} ha{% else %}area not stated{% endif %}
+        &middot; {{ r.location.barangay if r.location else 'no barangay' }}
+      </p>
+      <a class="om-review-link" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'org'}) }}">
+        {% if r.status == 'Pending Org Approval' and can_approve %}Review request{% else %}View request{% endif %} &rarr;
+      </a>
     </article>
     {% endfor %}
   {% else %}
@@ -522,11 +496,24 @@
           {% endif %}
         </span>
       </div>
-      {% if u.user_id != me.user_id and (can_appoint or can_approve) %}
+      {% if u.user_id == me.user_id and can_step_down %}
       <div class="om-actions">
-        {% if can_appoint and u.org_role != 'leader' %}
+        {# Only while another active leader remains: the organization is
+           never left without one. #}
         <form method="POST"
-              action="{{ url_for('organization.appoint_leader', org_id=org.organization_id, user_id=u.user_id) }}">
+              action="{{ url_for('organization.step_down', org_id=org.organization_id) }}"
+              onsubmit="return confirm('Step down as leader? You stay a member. Another leader can make you leader again.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="um-btn-cancel">Step down</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if u.user_id != me.user_id and (can_appoint or can_approve or can_promote) %}
+      <div class="om-actions">
+        {% if (can_appoint or can_promote) and u.org_role != 'leader' %}
+        <form method="POST"
+              action="{{ url_for('organization.appoint_leader', org_id=org.organization_id, user_id=u.user_id) }}"
+              onsubmit="return confirm({{ ('Make ' ~ u.username ~ ' a leader? They can approve members and review requests.')|tojson|forceescape }});">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="um-btn-confirm">Make leader</button>
         </form>

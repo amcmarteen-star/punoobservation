@@ -34,7 +34,7 @@
         {% for r in reviews %}
         <li>{{ r.request_type }}{% if r.location %} in {{ r.location.barangay }}{% endif %}
           &middot; sent by {{ r.requester.username if r.requester else 'unknown' }}
-          &middot; <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}"
+          &middot; <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}"
                       aria-label="Review the request from {{ r.requester.username if r.requester else 'unknown' }}">Review</a></li>
         {% endfor %}
       </ul>

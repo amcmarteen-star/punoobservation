@@ -258,6 +258,11 @@ def _members_view(org, user):
         invite_url=invite_url,
         can_approve=can_approve(user, org),
         can_appoint=can_appoint_leaders(user, org),
+        # a leader makes another member leader, and may step down while
+        # another active leader remains
+        can_promote=is_active_leader_of(user, org),
+        can_step_down=(is_active_leader_of(user, org)
+                       and not is_last_active_leader(user)),
         org_requests=(Request.query
                       .filter(Request.organization_id == org.organization_id,
                               Request.status.in_(AT_ORGANIZATION))
@@ -370,9 +375,11 @@ def remove_member(org_id, user_id):
               methods=['POST'])
 @login_required
 def appoint_leader(org_id, user_id):
+    """Make an active member a leader. The CENRO or the province may, and
+    so may any active leader of the organization. The member is told."""
     actor = _current_user()
     org, target = _load(org_id, user_id)
-    if (not can_appoint_leaders(actor, org)
+    if (not (can_appoint_leaders(actor, org) or is_active_leader_of(actor, org))
             or target.organization_id != org.organization_id
             or target.user_id == actor.user_id):
         abort(403)
@@ -386,10 +393,42 @@ def appoint_leader(org_id, user_id):
 
     ensure_join_token(org)
     target.org_role = 'leader'
+    _notify_member(target.user_id,
+                   f"{actor.username} made you a leader of "
+                   f"{org.organization_name}. You can now approve members "
+                   "and review site requests.")
     log_action('appoint_leader', 'users', target.user_id,
-               f"Made {target.username} leader of {org.organization_name}")
+               f"Made {target.username} leader of {org.organization_name}"
+               f" (by {actor.username})")
     db.session.commit()
     flash(f"{target.username} is now a leader.", "success")
+    return redirect(_members_url(org))
+
+
+@org_bp.route('/org/<int:org_id>/leaders/step-down', methods=['POST'])
+@login_required
+def step_down(org_id):
+    """A leader becomes a plain member again. Only while another active
+    leader remains, so the organization is never left without one. The
+    other leaders are told."""
+    actor = _current_user()
+    org = db.session.get(Organization, org_id)
+    if org is None:
+        abort(404)
+    if not is_active_leader_of(actor, org):
+        abort(403)
+    if is_last_active_leader(actor):
+        flash("You are the only leader. Make another member leader first, "
+              "then step down.", "warning")
+        return redirect(_members_url(org))
+    actor.org_role = 'member'
+    _notify_leaders(org, f"{actor.username} stepped down as a leader of "
+                         f"{org.organization_name}.")
+    log_action('step_down_leader', 'users', actor.user_id,
+               f"{actor.username} stepped down as leader of "
+               f"{org.organization_name}")
+    db.session.commit()
+    flash("You stepped down. You are now a member.", "success")
     return redirect(_members_url(org))
 
 
@@ -468,7 +507,10 @@ def org_request_action(request_id):
     note = (request.form.get('note') or '').strip()
     # From the request page the leader goes back to it; from the members
     # page, back there. Only these two places, never a free URL.
-    back_url = (url_for('dashboard.request_detail', request_id=req.request_id)
+    came_from = request.form.get('from')
+    back_url = (url_for('dashboard.request_detail', request_id=req.request_id,
+                        **({'from': came_from} if came_from in
+                           ('org', 'dashboard', 'notifications', 'org-requests') else {}))
                 if request.form.get('next') == 'request' else _members_url(org))
     problem = org_action_problem(req, action, note)
     if problem:

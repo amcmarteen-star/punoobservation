@@ -2001,6 +2001,23 @@ def request_document(attachment_id):
     return resp
 
 
+def _request_back_link(user):
+    """Where "Back" on the request page goes: the page the user came from,
+    named by ?from= (a fixed list, never a free URL)."""
+    staff = user is not None and user.role in ('admin', 'superadmin')
+    places = {
+        'org': (url_for('organization.members_page'), 'My Organization'),
+        'dashboard': (url_for('dashboard.index'), 'Dashboard'),
+        'notifications': (url_for('dashboard.notifications_page'), 'Notifications'),
+        'org-requests': (url_for('dashboard.requests_page', tab='org'),
+                         'Organization requests'),
+    }
+    default = ((url_for('admin.review_requests'), 'All requests') if staff
+               else (url_for('dashboard.requests_page'), 'My requests'))
+    url, label = places.get(request.args.get('from'), default)
+    return {'url': url, 'label': label}
+
+
 @dashboard_bp.route('/requests/<int:request_id>')
 @login_required
 def request_detail(request_id):
@@ -2020,6 +2037,7 @@ def request_detail(request_id):
         timeline=build_timeline(req),
         staff=user.role in ('admin', 'superadmin'),
         show_contact=can_see_contact(user, req),
+        back_link=_request_back_link(user),
         # an active leader of the request's organization: forward / return /
         # reject while it waits for them, withdraw while it waits for the CENRO
         is_org_leader=bool(req.organization_id

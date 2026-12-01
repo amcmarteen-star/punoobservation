@@ -102,7 +102,7 @@ def run(app, s):
                                     data={'action': 'forward', 'next': 'request'})
     check('1 a member cannot post the action', r.status_code == 403, r.status_code)
     dash = lc.get('/dashboard').get_data(as_text=True)
-    check('1 the dashboard "Review" opens the request page', f'href="/requests/{rid}"' in dash)
+    check('1 the dashboard "Review" opens the request page', f'href="/requests/{rid}?from=dashboard"' in dash)
     r = lc.post(f'/requests/{rid}/org-action', data={'action': 'forward', 'next': 'request'})
     base.fresh()
     check('1 forward from the request page: Pending CENRO, back on the page',
