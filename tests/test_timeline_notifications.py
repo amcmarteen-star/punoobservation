@@ -412,8 +412,14 @@ def run(app):
     # ------------------------------------------------------------------
     check('8 the submitter may open it',
           mem.get(f'/requests/{r1}').status_code == 200)
-    check('8 another member may not: 403',
-          mem2.get(f'/requests/{r1}').status_code == 403)
+    # members read the organization's requests (read-only), without the
+    # requester's contact number and email
+    other = mem2.get(f'/requests/{r1}')
+    check('8 another member of the organization may read it: 200',
+          other.status_code == 200)
+    check('8 ...but sees no contact number or email, and no leader buttons',
+          'shown to the requester, the organization' in other.get_data(as_text=True)
+          and 'Forward to CENRO' not in other.get_data(as_text=True))
     check('8 an active leader of the organization may: 200',
           lead.get(f'/requests/{r1}').status_code == 200)
     check("8 a leader of another organization may not: 403",

@@ -669,19 +669,25 @@ def metres_outside(lon, lat, geojson_obj):
     return best
 
 
+def no_location_message(label, n):
+    """The same words as static/js/border-check.js."""
+    return f"{label} {n} has no location. Retake it with a GPS camera app."
+
+
 def border_problems(groups, barangay_geom, barangay_name):
     """
-    The photos taken outside the barangay, beyond the tolerance, as the
-    messages the form shows: "Photo 3 is outside Bacag." Checked before
-    anything is saved, so a refused submission leaves nothing behind.
+    Why the photos cannot be saved, as the messages the form shows. Checked
+    before anything is saved, so a refused submission leaves nothing behind.
+    Site visits and monitoring reports both block:
+
+      - a photo with no GPS location:
+            "Photo 2 has no location. Retake it with a GPS camera app."
+      - a photo more than BORDER_TOLERANCE_M outside the barangay outline:
+            "Photo 3 is outside Bacag."   (skipped when there is no outline)
 
     groups: [(label, [FileStorage, ...]), ...] such as ("Photo", site
-    photos) and ("Corner", corner photos). Photos with no GPS pass (they
-    are still flagged, as before), and so does everything when the
-    barangay has no outline.
+    photos) and ("Corner", corner photos).
     """
-    if not barangay_geom:
-        return []
     problems = []
     for label, files in groups:
         n = 0
@@ -691,7 +697,10 @@ def border_problems(groups, barangay_geom, barangay_name):
             n += 1
             meta = extract_photo_metadata(f)
             f.stream.seek(0)
-            if meta['latitude'] is None:
+            if meta['latitude'] is None or meta['longitude'] is None:
+                problems.append(no_location_message(label, n))
+                continue
+            if not barangay_geom:
                 continue
             out = metres_outside(meta['longitude'], meta['latitude'], barangay_geom)
             if out is not None and out > BORDER_TOLERANCE_M:

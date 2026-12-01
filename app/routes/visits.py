@@ -57,7 +57,8 @@ from app.models import (
     SiteVisitPhoto, User, VisitAssignment,
 )
 from app.services.boundary_publication import (
-    NOT_SUITABLE, apply_publication, publication_problem,
+    NOT_SUITABLE, PUBLICATION_ACTIONS, RETURNED, apply_publication,
+    cenro_admin_ids, publication_problem,
 )
 from app.services.mailer import email_link, send_template
 from app.services.notify import active_leader_ids, notify
@@ -199,6 +200,10 @@ def index():
     is_officer = session.get('role') == 'field_officer'
     user_id = session.get('user_id')
 
+    # sites whose latest boundary the province sent back: two queries for
+    # the whole list, not two per site
+    returned_ids = returned_site_ids([s.site_id for s in sites])
+
     rows = []
     mine = []
     for site in sites:
@@ -214,6 +219,8 @@ def index():
             stage, order = 'Boundary published', 4
         elif any(v.status == 'Pending' for v in visits):
             stage, order = 'Visit waiting for review', 1
+        elif site.site_id in returned_ids:
+            stage, order = 'Returned by province', 1
         elif any(v.publication_status == 'Pending Publication' for v in visits):
             stage, order = 'Boundary waiting for the province', 2
         elif open_ones:
@@ -263,7 +270,46 @@ def site_visits(site_id):
         today=_today().isoformat(),
         not_suitable=site.site_status == NOT_SUITABLE,
         revisit_needed=revisit_needed(site),
+        returned=returned_by_province(site),
     )
+
+
+def _boundary_sources(site_ids):
+    """{site_id: the latest boundary source (visit or report) that is
+    waiting, published or returned}, in two queries."""
+    from app.models import MonitoringReport
+    latest = {}
+    if not site_ids:
+        return latest
+    for model in (SiteVisit, MonitoringReport):
+        for src in model.query.filter(
+                model.site_id.in_(site_ids),
+                model.publication_status.in_(
+                    (RETURNED, 'Pending Publication', 'Published'))):
+            when = src.published_at or datetime.min
+            if src.publication_status != RETURNED:
+                when = max(when, src.date_reviewed or datetime.min)
+            cur = latest.get(src.site_id)
+            if cur is None or when >= cur[0]:
+                latest[src.site_id] = (when, src)
+    return {k: v[1] for k, v in latest.items()}
+
+
+def returned_site_ids(site_ids):
+    return {sid for sid, src in _boundary_sources(site_ids).items()
+            if src.publication_status == RETURNED}
+
+
+def returned_by_province(site):
+    """The province's return, while it is still the latest word on the
+    site's boundary: {'note', 'when', 'source'} or None. A newer boundary
+    (waiting for publication, or published) clears it."""
+    src = _boundary_sources([site.site_id]).get(site.site_id)
+    if src is None or src.publication_status != RETURNED:
+        return None
+    return {'note': src.publication_note, 'when': src.published_at,
+            'source': ('site visit' if isinstance(src, SiteVisit)
+                       else 'monitoring report')}
 
 
 def revisit_needed(site):
@@ -462,16 +508,17 @@ def new_visit(site_id):
     if problem:
         errors.append(problem)
 
-    # Photos taken outside the barangay (beyond 30 m) are refused, with the
-    # same message the form shows (static/js/border-check.js). No-GPS
-    # photos pass and are flagged below, as before.
+    # Photos with no GPS location, or taken outside the barangay (beyond
+    # 30 m), are refused with the same messages the form shows
+    # (static/js/border-check.js).
     from app.routes.dashboard import _load_barangay_geometry
-    if not problem and site.location:
+    if not problem:
         errors.extend(border_problems(
             [("Photo", site_files), ("Corner", corner_files)],
-            _load_barangay_geometry(site.location.municipality,
-                                    site.location.barangay),
-            site.location.barangay))
+            (_load_barangay_geometry(site.location.municipality,
+                                     site.location.barangay)
+             if site.location else None),
+            site.location.barangay if site.location else "the barangay"))
 
     if errors:
         return render(form, errors)
@@ -871,7 +918,7 @@ def publish_visit_boundary(visit_id):
         abort(404)
     action = (request.form.get('action') or '').strip()
     note = (request.form.get('publication_note') or '').strip()
-    if action not in ('publish', 'decline', 'unpublish'):
+    if action not in PUBLICATION_ACTIONS:
         flash("Invalid action.", "danger")
         return back
     if visit.status != 'Approved' or visit.finding != 'Suitable':
@@ -881,8 +928,8 @@ def publish_visit_boundary(visit_id):
     if not visit.boundary_geojson:
         flash("This visit has no captured boundary.", "danger")
         return back
-    if action == 'decline' and not note:
-        flash("Give a reason when declining a boundary.", "danger")
+    if action == 'return' and not note:
+        flash("Give the reason for returning the boundary to the CENRO.", "danger")
         return back
     problem = publication_problem(visit, action)
     if problem:
@@ -892,11 +939,15 @@ def publish_visit_boundary(visit_id):
     site = visit.site
     msg = apply_publication(visit, action, note, session.get('user_id'),
                             manila_now())
-    for uid in {visit.user_id, visit.reviewed_by} - {None}:
+    told = {visit.user_id, visit.reviewed_by} - {None}
+    if action == 'return':
+        told |= cenro_admin_ids(site)      # the CENRO redoes it
+    for uid in told:
         db.session.add(Notification(
             user_id=uid, notification_type='Site Visit',
             visit_id=visit.visit_id, is_read=False,
-            message=msg + (f" Note: {note}" if note else ""),
+            message=msg if action == 'return'
+            else msg + (f" Note: {note}" if note else ""),
         ))
     log_action('publish_boundary', 'site', site.site_id,
                f"{action.title()} boundary for {site.site_name} "

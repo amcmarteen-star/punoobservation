@@ -1,13 +1,15 @@
 /*
- * Barangay border check for site visit and monitoring photos.
- *
- * Every photo with GPS must be inside the site's barangay, or within
- * 30 m of its outline (outlines are approximate, phone GPS drifts). A
- * photo further out is listed ("Photo 3 is outside Bacag.") and Submit
- * is disabled, with the reason shown beside it. The server refuses the
- * same case with the same message (border_problems() in
- * app/services/monitoring.py), so turning the script off changes nothing.
- * Photos with no GPS are not blocked; the server flags them, as before.
+ * Photo rules for site visit and monitoring photos. Block only, no
+ * confirm dialog:
+ *   - a photo with no GPS location:
+ *       "Photo 2 has no location. Retake it with a GPS camera app."
+ *   - a photo more than 30 m outside the site's barangay outline
+ *     (outlines are approximate, phone GPS drifts): "Photo 3 is outside Bacag."
+ * While anything is blocked, Save is disabled (greyed, not-allowed cursor)
+ * and the reasons are listed beside it. The server refuses the same cases
+ * with the same messages (border_problems() in app/services/monitoring.py),
+ * so turning the script off changes nothing.
+ * A file the browser cannot read (not a JPEG) is left to the server.
  *
  * Markup:
  *   <input type="file" data-border-label="Photo">   (or "Corner")
@@ -27,15 +29,16 @@
     name = cfg.barangayName || name;
   } catch (e) { /* set later by setOutline */ }
 
-  const gpsCache = new WeakMap();      // File -> Promise<{lat, lng} | null>
+  // File -> Promise<{lat, lng} | "none" | "unknown">
+  const gpsCache = new WeakMap();
   function gpsOf(file) {
     if (!gpsCache.has(file)) {
       const p = (window.exifr && typeof window.exifr.gps === "function")
         ? window.exifr.gps(file).then(function (g) {
             return g && isFinite(g.latitude) && isFinite(g.longitude)
-              ? { lat: g.latitude, lng: g.longitude } : null;
-          }, function () { return null; })
-        : Promise.resolve(null);
+              ? { lat: g.latitude, lng: g.longitude } : "none";
+          }, function () { return "unknown"; })
+        : Promise.resolve("unknown");
       gpsCache.set(file, p);
     }
     return gpsCache.get(file);
@@ -50,11 +53,13 @@
     const jobs = [];
     inputs.forEach(function (input) {
       Array.prototype.forEach.call(input.files || [], function (file, i) {
+        const label = input.dataset.borderLabel + " " + (i + 1);
         jobs.push(gpsOf(file).then(function (g) {
-          if (!g || !outline) return null;
+          if (g === "none") return label + " has no location. Retake it with a GPS camera app.";
+          if (g === "unknown" || !outline) return null;
           const out = window.GeoCheck.metresOutside(outline, g.lat, g.lng);
           return out !== null && out > window.GeoCheck.TOLERANCE_M
-            ? input.dataset.borderLabel + " " + (i + 1) + " is outside " + name + "."
+            ? label + " is outside " + name + "."
             : null;
         }));
       });
@@ -79,9 +84,10 @@
     box.innerHTML = "";
     if (!blocked) return;
     const head = document.createElement("strong");
-    head.textContent = "Submit is turned off: these photos were taken outside "
-      + name + " (more than " + window.GeoCheck.TOLERANCE_M + " m from its outline). "
-      + "Remove them, or retake them on the site.";
+    head.textContent = "Save is turned off until these photos are fixed. "
+      + "Remove them, or retake them on the site with a GPS camera app "
+      + "(photos must be inside " + name + ", or within "
+      + window.GeoCheck.TOLERANCE_M + " m of its outline).";
     const ul = document.createElement("ul");
     problems.forEach(function (p) {
       const li = document.createElement("li");

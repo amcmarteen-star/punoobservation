@@ -71,6 +71,12 @@
   .rm-doc svg { flex: none; width: 0.95rem; height: 0.95rem; }
 
   .rm-actions { margin-top: 1rem; }
+  .rm-org-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .rm-btn-primary { background: var(--brand-solid); border-color: transparent; color: #fff; cursor: pointer; }
+  .rm-btn-primary:hover { background: var(--ok-solid); color: #fff; }
+  .rm-btn-danger { border-color: var(--danger-solid); color: var(--danger-strong); cursor: pointer; }
+  .rm-btn-danger:hover { background: var(--danger-bg); color: var(--danger-strong); }
+  button.rm-btn { font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
   .rm-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
     padding: 0.6rem 1rem; border: 1px solid var(--line-strong); border-radius: 9px;
@@ -128,6 +134,40 @@
   <div class="rm-main">
     {# The same block the CENRO's page shows: everything submitted. #}
     {% include 'partials/_request_submitted.html' %}
+
+    {# The organization's leaders act here. Members only read. #}
+    {% if is_org_leader and req.status == 'Pending Org Approval' %}
+    <section class="rs-card rm-org-actions" aria-labelledby="rm-org-title">
+      <h3 id="rm-org-title">Your decision as leader</h3>
+      <form method="POST" action="{{ url_for('organization.org_request_action', request_id=req.request_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="request">
+        <div class="um-field">
+          <label for="org-note">Note <span class="text-secondary small">(required to return or reject)</span></label>
+          <textarea id="org-note" name="note" rows="2"
+                    placeholder="What the member should change, or why it is rejected."></textarea>
+        </div>
+        <div class="rm-org-buttons">
+          <button type="submit" name="action" value="forward" class="rm-btn rm-btn-primary">Forward to CENRO</button>
+          <button type="submit" name="action" value="return" class="rm-btn" data-needs-note>Return for changes</button>
+          <button type="submit" name="action" value="reject" class="rm-btn rm-btn-danger" data-needs-note>Reject</button>
+        </div>
+      </form>
+    </section>
+    {% elif is_org_leader and req.status == 'Submitted' and not req.created_site %}
+    <section class="rs-card rm-org-actions" aria-labelledby="rm-withdraw-title">
+      <h3 id="rm-withdraw-title">Withdraw from the CENRO</h3>
+      <p class="text-secondary small">The CENRO has not started on it yet, so your organization can still take it back. The CENRO is told.</p>
+      <form method="POST" action="{{ url_for('organization.org_withdraw_request', request_id=req.request_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="rm-btn rm-btn-danger">Withdraw request</button>
+      </form>
+    </section>
+    {% elif is_org_leader and req.status == 'Under Review' %}
+    <section class="rs-card rm-org-actions">
+      <p class="mb-0">CENRO is already reviewing this. Contact them to withdraw.</p>
+    </section>
+    {% endif %}
     <div class="rm-actions">
       <a class="rm-btn" href="{{ back_url }}">
         {% if staff %}

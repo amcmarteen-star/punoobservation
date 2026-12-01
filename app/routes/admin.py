@@ -32,7 +32,8 @@ from app.services.request_site import (
 from app.services.export_report import build_sites_workbook
 from app.services.mailer import send_template, external_url, email_link
 from app.services.boundary_publication import (
-    NOT_SUITABLE, apply_publication, publication_problem,
+    NOT_SUITABLE, PUBLICATION_ACTIONS, apply_publication, cenro_admin_ids,
+    publication_problem,
 )
 from app.services.visit_assignment import (
     VISIT_TYPES, assign_officer, assignment_problem, close_site,
@@ -1691,6 +1692,7 @@ def publications():
     counts = {
         'Pending Publication': count('Pending Publication'),
         'Published': count('Published'),
+        'Returned': count('Returned'),
         'Declined': count('Declined'),
     }
 
@@ -1771,7 +1773,7 @@ def publish_boundary(report_id):
     action = (request.form.get('action') or '').strip()
     note = (request.form.get('publication_note') or '').strip()
 
-    if action not in ('publish', 'decline', 'unpublish'):
+    if action not in PUBLICATION_ACTIONS:
         flash("Invalid action.", "danger")
         return redirect(url_for('admin.publications'))
 
@@ -1783,8 +1785,8 @@ def publish_boundary(report_id):
         flash("This report has no captured boundary.", "danger")
         return redirect(url_for('admin.publications'))
 
-    if action == 'decline' and not note:
-        flash("Give a reason when declining a boundary.", "danger")
+    if action == 'return' and not note:
+        flash("Give the reason for returning the boundary to the CENRO.", "danger")
         return redirect(url_for('admin.publications'))
 
     problem = publication_problem(report, action)
@@ -1801,6 +1803,8 @@ def publish_boundary(report_id):
     recipients = {report.user_id}
     if report.reviewed_by:
         recipients.add(report.reviewed_by)
+    if action == 'return' and site:
+        recipients |= cenro_admin_ids(site)      # the CENRO redoes it
 
     for uid in recipients:
         db.session.add(Notification(
@@ -1808,7 +1812,7 @@ def publish_boundary(report_id):
             notification_type='Report',
             message=(
                 f"{msg}"
-                + (f" Note: {note}" if note else "")
+                + (f" Note: {note}" if note and action != 'return' else "")
             ),
             report_id=report.report_id,
             is_read=False,

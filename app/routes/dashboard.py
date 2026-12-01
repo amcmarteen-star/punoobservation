@@ -16,7 +16,9 @@ from app.services.request_stage import (
     org_has_active_leader, resubmit_problem,
 )
 from app.models import Organization
-from app.services.request_timeline import build_timeline, can_see_request
+from app.services.request_timeline import (
+    build_timeline, can_see_contact, can_see_request,
+)
 from app.services.dashboard_data import (
     leader_context, member_context, officer_context,
 )
@@ -1958,6 +1960,13 @@ def request_detail(request_id):
         rv=request_view(req),
         timeline=build_timeline(req),
         staff=user.role in ('admin', 'superadmin'),
+        show_contact=can_see_contact(user, req),
+        # an active leader of the request's organization: forward / return /
+        # reject while it waits for them, withdraw while it waits for the CENRO
+        is_org_leader=bool(req.organization_id
+                           and user.organization_id == req.organization_id
+                           and user.org_role == 'leader'
+                           and user.org_status == 'active'),
     )
 
 
@@ -2341,20 +2350,20 @@ def submit_report():
         flash(problem, "danger")
         return redirect(url_for('dashboard.reports_page'))
 
-    # Photos taken outside the barangay (beyond 30 m) are refused, with the
-    # same message the form shows (static/js/border-check.js). No-GPS
-    # photos pass and are flagged below, as before.
-    if site.location:
-        outside = border_problems(
-            [("Photo", request.files.getlist('plot_photos')),
-             ("Corner", request.files.getlist('boundary_photos'))],
-            _load_barangay_geometry(site.location.municipality,
-                                    site.location.barangay),
-            site.location.barangay)
-        if outside:
-            for msg in outside:
-                flash(msg, "danger")
-            return redirect(url_for('dashboard.reports_page'))
+    # Photos with no GPS location, or taken outside the barangay (beyond
+    # 30 m), are refused with the same messages the form shows
+    # (static/js/border-check.js).
+    blocked = border_problems(
+        [("Photo", request.files.getlist('plot_photos')),
+         ("Corner", request.files.getlist('boundary_photos'))],
+        (_load_barangay_geometry(site.location.municipality,
+                                 site.location.barangay)
+         if site.location else None),
+        site.location.barangay if site.location else "the barangay")
+    if blocked:
+        for msg in blocked:
+            flash(msg, "danger")
+        return redirect(url_for('dashboard.reports_page'))
 
     # ---------- 3. create the report ----------
     report = MonitoringReport(

@@ -17,7 +17,7 @@ WHAT IS UNDER TEST
        marks the current step, and says "Waiting since today" on day 0
     C  the border check: a photo inside the barangay passes; one 200 m
        outside is refused; one 15 m outside (within the 30 m tolerance)
-       passes; a photo with no GPS passes and is flagged; a submission that
+       passes; a photo with no GPS is refused; a submission that
        skips the form's check is refused by the server with the form's
        message, and nothing is saved
 
@@ -199,11 +199,14 @@ def run_border(app, s):
     r, made = submit(sid, [gps_photo(near[0], near[1], 'near.jpg', today)])
     check('C 15 m outside (within tolerance): the visit is saved', made == 1, r.status_code)
 
-    r, made = submit(sid, [plain_photo('nogps.jpg')])
-    v = SiteVisit.query.filter_by(site_id=sid).order_by(SiteVisit.visit_id.desc()).first()
-    flags = [p.flags or '' for p in SiteVisitPhoto.query.filter_by(visit_id=v.visit_id)] if v else []
-    check('C no GPS: the visit is saved', made == 1, r.status_code)
-    check('C no GPS: the photo is still flagged', any('no_exif' in f or 'no_gps' in f for f in flags), flags)
+    # no GPS now blocks too (item 5 of the second panel), same message as
+    # the form
+    r, made = submit(sid, [gps_photo(CENTRE_LAT, CENTRE_LON, 'ok.jpg', today),
+                           plain_photo('nogps.jpg')])
+    check('C no GPS: the server refuses it, nothing saved', made == 0, r.status_code)
+    check('C no GPS: the same message as the form, naming the photo',
+          'Photo 2 has no location. Retake it with a GPS camera app.'
+          in r.get_data(as_text=True))
 
     # a submission that skips the form's check (posted straight to the server)
     r, made = submit(sid, [gps_photo(CENTRE_LAT, CENTRE_LON, 'ok.jpg', today),

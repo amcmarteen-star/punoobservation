@@ -431,8 +431,8 @@ def run(app, s):
           and get_report(s.rp1_id).publication_status
           == 'Pending Publication')
 
-    publish_post(client, s.rp1_id, 'decline', '')
-    check(G, 'declining without a reason is refused',
+    publish_post(client, s.rp1_id, 'return', '')
+    check(G, 'returning without a reason is refused',
           get_report(s.rp1_id).publication_status == 'Pending Publication',
           'publication_status=%s'
           % get_report(s.rp1_id).publication_status)
@@ -593,22 +593,28 @@ def run(app, s):
           s.site_a_id not in site_ids_in_api(client))
 
     # ------------------------------------------------------------------
-    G = '8. Declining a boundary'
+    G = '8. Returning a boundary to the CENRO (replaced Decline)'
     # ------------------------------------------------------------------
     as_cenro(client, s)
     review_post(client, s.rp3_id, 'Approved')
     as_penro(client, s)
-    publish_post(client, s.rp3_id, 'decline',
+    publish_post(client, s.rp3_id, 'return',
                  'Captured area is 40% off the contract.')
     rp3 = get_report(s.rp3_id)
-    check(G, "report publication_status is 'Declined'",
-          rp3.publication_status == 'Declined', rp3.publication_status)
-    check(G, 'the decline reason is stored',
+    check(G, "report publication_status is 'Returned'",
+          rp3.publication_status == 'Returned', rp3.publication_status)
+    check(G, 'the reason is stored',
           bool(rp3.publication_note), str(rp3.publication_note))
-    check(G, 'the declined site is never served by the map',
+    check(G, 'the returned site is never served by the map',
           s.site_b_id not in site_ids_in_api(client))
-    check(G, 'a decline does not publish the site',
+    check(G, 'a return does not publish the site',
           get_site(s.site_b_id).boundary_published is False)
+    told = Notification.query.filter_by(user_id=s.cenro_admin_id,
+                                        report_id=s.rp3_id).all()
+    check(G, 'the CENRO is told, with the reason',
+          any('returned by the province' in n.message
+              and 'Captured area is 40% off the contract.' in n.message
+              for n in told), [n.message for n in told])
 
     # ------------------------------------------------------------------
     G = '9. Rejection closes the door'

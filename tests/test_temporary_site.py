@@ -437,10 +437,10 @@ def run(app, s):
     check(step, 'withdrawn: back in the publication queue',
           db.session.get(MonitoringReport, report_id).publication_status
           == 'Pending Publication')
-    base.publish_post(penro, report_id, 'decline', 'Corners do not match the parcel.')
+    base.publish_post(penro, report_id, 'return', 'Corners do not match the parcel.')
     base.fresh()
-    check(step, 'declined with a reason: stays off the map',
-          db.session.get(MonitoringReport, report_id).publication_status == 'Declined'
+    check(step, 'returned to the CENRO with a reason: stays off the map',
+          db.session.get(MonitoringReport, report_id).publication_status == 'Returned'
           and not visibility(guest, site_id)['published'])
 
     # --- 10. a site WITH a planted figure still gets a real rate --------------

@@ -16,7 +16,8 @@ from app.extensions import db
 from app.models import Notification, Organization, Request, User
 from app.services.notify import active_leader_ids, notify
 from app.services.request_stage import (
-    AT_ORGANIZATION, WITHDRAWN, apply_org_action, notify_cenro,
+    AT_ORGANIZATION, ORG_PENDING, SUBMITTED, WITHDRAWN, apply_org_action,
+    notify_cenro,
     org_action_problem,
 )
 from app.utils.timeutil import manila_now
@@ -465,10 +466,14 @@ def org_request_action(request_id):
 
     action = (request.form.get('action') or '').strip()
     note = (request.form.get('note') or '').strip()
+    # From the request page the leader goes back to it; from the members
+    # page, back there. Only these two places, never a free URL.
+    back_url = (url_for('dashboard.request_detail', request_id=req.request_id)
+                if request.form.get('next') == 'request' else _members_url(org))
     problem = org_action_problem(req, action, note)
     if problem:
         flash(problem, "danger")
-        return redirect(_members_url(org))
+        return redirect(back_url)
 
     old = req.status
     new = apply_org_action(req, action, note, actor.user_id, manila_now())
@@ -504,7 +509,57 @@ def org_request_action(request_id):
     db.session.commit()
 
     flash(flash_text, "success")
-    return redirect(_members_url(org))
+    return redirect(back_url)
+
+
+# Shown when a leader tries to take back a request the CENRO already holds.
+CENRO_REVIEWING = "CENRO is already reviewing this. Contact them to withdraw."
+
+
+@org_bp.route('/requests/<int:request_id>/org-withdraw', methods=['POST'])
+@login_required
+def org_withdraw_request(request_id):
+    """
+    A leader takes back a request the organization forwarded. Only while
+    it waits for the CENRO (Submitted, shown as "Pending CENRO"); once the
+    CENRO has started (Under Review) or decided, it is theirs. The CENRO
+    and the requester are told, and the audit log keeps the line.
+    """
+    actor = _current_user()
+    req = db.session.get(Request, request_id)
+    if req is None:
+        abort(404)
+    org = (db.session.get(Organization, req.organization_id)
+           if req.organization_id else None)
+    if org is None or not is_active_leader_of(actor, org):
+        abort(403)
+    back = redirect(url_for('dashboard.request_detail', request_id=req.request_id))
+    if req.status != SUBMITTED:
+        flash(CENRO_REVIEWING, "warning")
+        return back
+    if req.created_site is not None:
+        flash(CENRO_REVIEWING, "warning")
+        return back
+
+    where = (f"{req.location.barangay}, {req.location.municipality}"
+             if req.location else "an unknown location")
+    old = req.status
+    req.status = WITHDRAWN
+    notify_cenro(req, f"{org.organization_name} withdrew its request for "
+                      f"{where} (request #{req.request_id}). No review is needed.")
+    if req.user_id != actor.user_id:
+        db.session.add(Notification(
+            user_id=req.user_id, notification_type='Request Update',
+            request_id=req.request_id, is_read=False,
+            message=(f"Your organization withdrew your request for {where} "
+                     "from the CENRO."),
+        ))
+    log_action('org_withdraw', 'request', req.request_id,
+               f"{old} -> {WITHDRAWN} by {actor.username}: "
+               f"{req.request_type} for {where}")
+    db.session.commit()
+    flash("Request withdrawn. The CENRO was told.", "success")
+    return back
 
 
 @org_bp.route('/org/organizations')

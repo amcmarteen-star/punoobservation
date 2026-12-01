@@ -99,6 +99,9 @@
       <dt>Contact name</dt>
       <dd{% if not req.contact_name %} class="is-empty"{% endif %}>{{ req.contact_name or 'not stated' }}</dd>
     </div>
+    {# Number and email: the requester, the organization's leaders and the
+       CENRO only (can_see_contact). Other members read the rest. #}
+    {% if show_contact is not defined or show_contact %}
     <div class="rs-field">
       <dt>Contact number</dt>
       <dd{% if not req.contact_number %} class="is-empty"{% endif %}>{{ req.contact_number or 'not stated' }}</dd>
@@ -108,6 +111,12 @@
       {% if req.contact_email %}<dd><a href="mailto:{{ req.contact_email }}">{{ req.contact_email }}</a></dd>
       {% else %}<dd class="is-empty">not stated</dd>{% endif %}
     </div>
+    {% else %}
+    <div class="rs-field is-wide">
+      <dt>Contact number and email</dt>
+      <dd class="is-empty">shown to the requester, the organization's leaders and the CENRO</dd>
+    </div>
+    {% endif %}
     <div class="rs-field is-wide">
       <dt>Documents</dt>
       {% if req.attachments %}

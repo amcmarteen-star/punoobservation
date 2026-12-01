@@ -320,12 +320,14 @@
 {% set pub_state = {
      'Pending Publication': 'is-pending',
      'Published': 'is-published',
+     'Returned': 'is-declined',
      'Declined': 'is-declined',
    } %}
 {% set pub_icon = {
      'Pending Publication': '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
      'Published': '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
      'Declined': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+     'Returned': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
      '_default': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
    } %}
 
@@ -366,7 +368,7 @@
       </div>
     </div>
     <span
-      class="pub-status {% if r.publication_status == 'Published' %}st-published{% elif r.publication_status == 'Declined' %}st-declined{% else %}st-pending{% endif %}"
+      class="pub-status {% if r.publication_status == 'Published' %}st-published{% elif r.publication_status in ('Declined', 'Returned') %}st-declined{% else %}st-pending{% endif %}"
     >
       {{ r.publication_status }}
     </span>
@@ -439,7 +441,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="pub-note">
       <label for="pub-note-{{ r.key }}">
-        Note <span>(required to decline)</span>
+        Reason <span>(required to return it to the CENRO)</span>
       </label>
       <input
         type="text"
@@ -454,14 +456,19 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
         Withdraw from map
       </button>
-      {% else %}
+      {# Withdraws it from the map and sends it back, with the reason. #}
+      <button type="submit" name="action" value="return" class="pub-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        Return to CENRO
+      </button>
+      {% elif r.publication_status == 'Pending Publication' %}
       <button type="submit" name="action" value="publish" class="pub-btn is-primary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
         Publish to map
       </button>
-      <button type="submit" name="action" value="decline" class="pub-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        Decline
+      <button type="submit" name="action" value="return" class="pub-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        Return to CENRO
       </button>
       {% endif %}
     </div>

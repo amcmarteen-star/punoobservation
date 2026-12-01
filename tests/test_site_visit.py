@@ -330,8 +330,8 @@ def run(app, s):
     cenro.post(publish, data={'action': 'publish'})
     check(step, 'CENRO admin cannot publish',
           not db.session.get(Site, site_id).boundary_published)
-    penro.post(publish, data={'action': 'decline', 'publication_note': ''})
-    check(step, 'declining needs a reason',
+    penro.post(publish, data={'action': 'return', 'publication_note': ''})
+    check(step, 'returning to the CENRO needs a reason',
           latest_visit(site_id).publication_status == 'Pending Publication')
     penro.post(publish, data={'action': 'publish'})
     base.fresh()
@@ -345,7 +345,7 @@ def run(app, s):
     page = penro.get('/admin/publications?status=Published').get_data(as_text=True)
     check(step, 'listed under Published', 'Site visit #%d' % visit_id in page)
 
-    # a second boundary for the same site, declined: withdrawing IT must not
+    # a second boundary for the same site, returned: withdrawing IT must not
     # take the published one off the map (review finding)
     assign(cenro, s, site_id)
     data = visit_form(today)
@@ -354,15 +354,16 @@ def run(app, s):
     extra = latest_visit(site_id).visit_id
     cenro.post('/visits/%d/review' % extra, data={'status': 'Approved'})
     penro.post('/admin/publications/visits/%d/publish' % extra,
-               data={'action': 'decline', 'publication_note': 'Corners too close.'})
+               data={'action': 'return', 'publication_note': 'Corners too close.'})
     penro.post('/admin/publications/visits/%d/publish' % extra, data={'action': 'unpublish'})
     base.fresh()
     check(step, 'withdrawing a boundary that is not the published one is refused',
           db.session.get(Site, site_id).boundary_published
-          and db.session.get(SiteVisit, extra).publication_status == 'Declined')
+          and db.session.get(SiteVisit, extra).publication_status == 'Returned')
+    # Decline was replaced by Return: the old action is refused
     penro.post(publish, data={'action': 'decline', 'publication_note': 'x'})
     base.fresh()
-    check(step, 'declining the published boundary is refused',
+    check(step, 'the retired "decline" action is refused',
           db.session.get(SiteVisit, visit_id).publication_status == 'Published'
           and db.session.get(Site, site_id).boundary_published)
 

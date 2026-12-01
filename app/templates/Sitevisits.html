@@ -65,6 +65,17 @@
 </div>
 {% endif %}
 
+{% if returned %}
+{# The province sent the boundary back. The CENRO redoes it with a new
+   visit (Assign a visit below); its boundary goes back to the province. #}
+<div class="um-alert um-alert-warning mb-3" role="status">
+  <strong>Returned by province.</strong>
+  The boundary from the latest {{ returned.source }} was sent back{% if returned.when %} on {{ returned.when|datetime_ph }}{% endif %}.
+  {% if returned.note %}<p class="mb-0 mt-2" style="white-space: pre-line;"><strong>Reason:</strong> {{ returned.note }}</p>{% endif %}
+  <p class="mb-0 mt-2">Assign a revisit below. The new boundary goes back to the province for publication.</p>
+</div>
+{% endif %}
+
 {% if revisit_needed %}
 <div class="um-alert um-alert-warning mb-3" role="status">
   <strong>Revisit needed.</strong>

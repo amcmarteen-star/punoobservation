@@ -33,6 +33,7 @@ from app.utils.timeutil import manila_now
 STAGE_ACTIONS = (
     'submit_request', 'org_forward', 'org_return', 'org_reject',
     'resubmit_request', 'review_request', 'withdraw_request',
+    'org_withdraw',
 )
 ORG_ACTIONS = ('org_forward', 'org_return', 'org_reject')
 
@@ -49,16 +50,30 @@ def stage_events(req):
             .all())
 
 
+def can_see_contact(user, req):
+    """The requester's contact number and email: the requester, an active
+    leader of the request's organization, and staff (CENRO, province)."""
+    if user is None:
+        return False
+    if req.user_id == user.user_id or user.role in ('admin', 'superadmin'):
+        return True
+    return bool(req.organization_id and user.organization_id == req.organization_id
+                and user.org_role == 'leader' and user.org_status == 'active')
+
+
 def can_see_request(user, req):
-    """The submitter, an active leader of the request's organization, and
+    """The submitter, an active member of the request's organization, and
     the CENRO that covers the request's barangay. A provincial admin and a
     superadmin see every request. Everyone else is refused."""
     if user is None:
         return False
     if req.user_id == user.user_id:
         return True
+    # every active member of the request's organization may read it;
+    # contact details stay with the requester, leaders and the CENRO
+    # (can_see_contact)
     if (req.organization_id and user.organization_id == req.organization_id
-            and user.org_role == 'leader' and user.org_status == 'active'):
+            and user.org_status == 'active'):
         return True
     if user.role == 'superadmin':
         return True
@@ -111,11 +126,13 @@ def build_timeline(req, now=None):
                       date=submitted_at, who=requester)
 
     withdrawn = req.status == WITHDRAWN
-    withdraw = next((e for e in events if e.action == 'withdraw_request'),
-                    None)
+    withdraw = next((e for e in events
+                     if e.action in ('withdraw_request', 'org_withdraw')), None)
+    # a leader took back a request already forwarded to the CENRO
+    org_withdrew = withdrawn and withdraw is not None         and withdraw.action == 'org_withdraw'
 
     # 2. organization review
-    if withdrawn:
+    if withdrawn and not org_withdrew:
         org = _step('org', 'Withdrawn: the member left the organization',
                     'rejected',
                     date=withdraw.created_at if withdraw else None,
@@ -142,7 +159,10 @@ def build_timeline(req, now=None):
                     note=req.org_review_note)
 
     # 3. CENRO review
-    if withdrawn:
+    if org_withdrew:
+        cenro = _step('cenro', 'Withdrawn by the organization', 'rejected',
+                      date=withdraw.created_at, who=withdraw.username)
+    elif withdrawn:
         cenro = _step('cenro', 'CENRO review', 'skipped')
     elif org_rejected or (has_org and req.status in AT_ORGANIZATION):
         cenro = _step('cenro', 'CENRO review', 'pending')
