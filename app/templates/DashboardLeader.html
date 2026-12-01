@@ -78,18 +78,18 @@
   <div class="um-panel-head"><h3>Your organization's sites</h3></div>
   <div style="padding: 1.25rem;">
     {% if d.rows %}
-    <table class="um-table">
+    <table class="um-table um-stack">
       <thead>
         <tr><th>Site</th><th>Barangay</th><th>Contracted seedlings</th><th>Survival</th><th>Status</th></tr>
       </thead>
       <tbody>
         {% for r in d.rows %}
         <tr style="{{ 'background: rgba(185,28,28,0.08);' if r.below else '' }}{{ 'opacity: 0.7;' if r.under_review else '' }}">
-          <td>{{ r.name }}</td>
-          <td>{{ r.barangay }}</td>
-          <td>{{ '{:,}'.format(r.target) }}</td>
-          <td>{{ r.survival }}</td>
-          <td>{% if r.under_review %}Under review{% else %}Official{% endif %}</td>
+          <td data-label="Site">{{ r.name }}</td>
+          <td data-label="Barangay">{{ r.barangay }}</td>
+          <td data-label="Contracted seedlings">{{ '{:,}'.format(r.target) }}</td>
+          <td data-label="Survival">{{ r.survival }}</td>
+          <td data-label="Status">{% if r.under_review %}Under review{% else %}Official{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -325,6 +325,47 @@
     }
   }
 
+  /* The Filters button only exists on phones. */
+  .map-filters-btn {
+    display: none;
+  }
+
+  @media (max-width: 599.98px) {
+    .map-filters-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 38px;
+      padding: 0 0.9rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface-1);
+      color: var(--text-strong);
+      font: inherit;
+      font-weight: 600;
+    }
+    .map-filters-btn[aria-expanded="true"] {
+      background: var(--surface-2);
+    }
+    /* Folded: only the button shows. */
+    .map-topbar:not(.filters-open) > :not(.map-filters-btn) {
+      display: none !important;
+    }
+  }
+
+  /* Phones: the map is never squeezed out by the filters. The page
+     scrolls instead. */
+  @media (max-width: 860px) {
+    /* .map-page in front so these beat the later phone block. */
+    .map-page .map-wrap {
+      flex: 1 0 auto;
+      min-height: 60vh;
+    }
+    .map-page .map-wrap #map {
+      min-height: 60vh;
+    }
+  }
+
   @media (max-width: 420px) {
     /* the segmented control says what it is; the label is spare */
     .map-topbar .tb-district > .toolbar-label {
@@ -1767,7 +1808,16 @@
 {# One row, grouped left: district filter | Layers menu | heat map.
    The four layer checkboxes sit in the Layers popover. Every id and
    handler is unchanged, so the map script needs no edits. #}
-<div class="map-topbar">
+<div class="map-topbar" id="mapTopbar">
+  {# Phones only (under 600px): the filters fold behind this button so
+     the map gets the screen. Shown by CSS, toggled by the script below. #}
+  <button type="button" class="map-filters-btn" id="mapFiltersBtn"
+          aria-expanded="false" aria-controls="mapTopbar">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 5h18M6 12h12M10 19h4"/></svg>
+    Filters
+  </button>
   {# Area, then district. Province-wide users pick an area (one per
      CENRO) and then one of its districts. CENRO staff have one area, so
      they go straight to its districts. "No borders" (in both rows) is the
@@ -1967,6 +2017,15 @@
   });
   document.getElementById("layersPop").addEventListener("change", syncLayersCount);
   syncLayersCount();
+
+  // Phones: show or hide the filters, then let Leaflet re-measure the map
+  // (it listens for window resize).
+  document.getElementById("mapFiltersBtn").addEventListener("click", function () {
+    var bar = document.getElementById("mapTopbar");
+    var open = bar.classList.toggle("filters-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    window.dispatchEvent(new Event("resize"));
+  });
 </script>
 {% endblock %} {% block content %}
 <div class="map-wrap">

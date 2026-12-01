@@ -399,8 +399,18 @@ def build_context(analytics, scope_name):
 
     # ---- 4. map: every municipality drawn; titles from real ones -------------
     with_area = [m for m in real_rows if m['area']]
+    # The map gets its own survival title: the chart above already says
+    # the finding, so repeating it word for word read as a duplicate card.
+    if below_rows:
+        map_survival_title = (f"Where survival is below {TARGET:.0f}%: "
+                              f"{_plural(len(below_rows), 'municipality', 'municipalities')} "
+                              f"on the map")
+    elif judged_rows:
+        map_survival_title = "Survival by municipality on the map"
+    else:
+        map_survival_title = "Municipalities with sites, on the map"
     map_titles = {
-        'survival': bar_title,
+        'survival': map_survival_title,
         'area': (f"{max(with_area, key=lambda m: m['area'])['municipality']} has "
                  f"the most area under contract"
                  if with_area else "No contracted area yet"),

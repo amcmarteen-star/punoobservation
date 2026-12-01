@@ -683,9 +683,26 @@ html:has(> body.app-body) {
     transition: stroke-width 0.15s ease;
 }
 
-.nav-link-text {
+/* Long labels wrap to a second line instead of being cut off. The sidebar
+   itself is nowrap (for the collapse animation), so wrapping is turned
+   back on here. Two lines at most; a third is clipped. */
+.nav-link-text,
+.role-pill-username,
+.role-pill-role {
+    min-width: 0;
+    white-space: normal;
+    /* breaks between words; splits a word only if it cannot fit alone */
+    overflow-wrap: break-word;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+}
+
+.role-pill-text {
+    min-width: 0;
 }
 
 .nav-link:hover {
@@ -6484,4 +6501,151 @@ body.help-open {
     overflow-wrap: anywhere;
     font-size: 0.8rem;
     line-height: 1.3;
+}
+
+/* ============================================================
+   PHONE TABLES (under 600px) -- shared by every page
+   ============================================================
+   .um-stack   The table turns into one card per row. Each <td> shows
+               its column name from data-label. The first cell is the
+               card's title, so it carries no label.
+   .col-opt    Inside a .um-scroll-table: a low-value column that is
+               hidden on phones, so the columns that matter fit. */
+@media (max-width: 599.98px) {
+    table.um-stack,
+    table.um-stack tbody,
+    table.um-stack tr,
+    table.um-stack td {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    table.um-stack thead {
+        display: none;
+    }
+
+    table.um-stack tr {
+        margin: 0 0 0.75rem;
+        padding: 0.6rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background-color: var(--surface-1);
+    }
+
+    table.um-stack tr:last-child {
+        margin-bottom: 0;
+    }
+
+    table.um-stack td {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        padding: 0.3rem 0;
+        border: 0;
+        text-align: right;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    table.um-stack td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        max-width: 50%;
+        text-align: left;
+        color: var(--text-3);
+        font-size: 0.8rem;
+    }
+
+    /* The title cell: full width, bold, no label. */
+    table.um-stack td:first-child {
+        display: block;
+        text-align: left;
+        font-weight: 600;
+        color: var(--text-heading);
+    }
+
+    table.um-stack td:first-child::before,
+    table.um-stack td[data-label=""]::before {
+        content: none;
+    }
+
+    /* Action buttons sit at the card's end. */
+    table.um-stack td[data-label=""] {
+        justify-content: flex-end;
+    }
+
+    /* Wide admin tables: drop the low-value columns. The rest still
+       scroll sideways inside the card if they need to. */
+    .um-scroll-table .col-opt {
+        display: none;
+    }
+
+    .um-table.um-scroll-table:has(.col-opt) {
+        min-width: 0;
+    }
+}
+
+/* Phones: the page title in the top bar wraps to two lines instead of
+   ending in "Eastern Pa...". */
+@media (max-width: 599.98px) {
+    .topbar-title {
+        /* breaks only between words; one long word ends in "..." */
+        white-space: normal;
+        overflow-wrap: normal;
+        line-height: 1.2;
+        font-size: 0.875rem;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+}
+
+/* ============================================================
+   MODALS: header and footer stay put, only the body scrolls
+   ============================================================
+   Every .um-modal is a column no taller than the screen. The head and
+   foot keep their size; the body takes what is left and scrolls. A
+   <form> that wraps body + foot becomes the same kind of column.
+   Overrides the older phone rule that scrolled the whole dialog. */
+.um-modal {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--app-h, 100vh) - 3rem);
+    overflow: hidden;
+}
+
+.um-modal > form:not(.um-modal-foot) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.um-modal-head,
+.um-modal-foot {
+    flex: 0 0 auto;
+}
+
+.um-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+@media (max-width: 860px) {
+    .um-modal {
+        max-height: calc(var(--app-h, 100vh) - 2rem - env(safe-area-inset-top));
+        overflow: hidden;
+    }
+}
+
+/* Tablets (600-860px): .um-stack tables are short summaries. They fit
+   the width with ellipsis instead of taking the 720px scroll minimum. */
+table.um-table.um-stack {
+    min-width: 0 !important;
 }

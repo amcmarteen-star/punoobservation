@@ -64,14 +64,14 @@
     <table class="um-table um-scroll-table" id="reports-table" data-freeze="2">
       <thead>
         <tr>
-          <th>#</th>
+          <th class="col-opt">#</th>
           <th>Officer</th>
           <th>Site</th>
-          <th>Monitored</th>
-          <th class="text-end">Plots</th>
+          <th class="col-opt">Monitored</th>
+          <th class="text-end col-opt">Plots</th>
           <th class="text-end">Survival</th>
-          <th class="text-end">Intensity</th>
-          <th class="text-end">Photos</th>
+          <th class="text-end col-opt">Intensity</th>
+          <th class="text-end col-opt">Photos</th>
           <th>Flags</th>
           <th>Status</th>
           <th></th>
@@ -81,7 +81,7 @@
         {% for r in reports %}
         {% set flagged = r.photos | selectattr('flags') | list | length %}
         <tr data-search="{{ ((r.officer.username if r.officer else '') ~ ' ' ~ (r.site.site_name if r.site else '') ~ ' ' ~ (r.site.location.barangay if r.site and r.site.location else '') ~ ' ' ~ (r.site.location.municipality if r.site and r.site.location else '') ~ ' ' ~ r.approval_status)|lower|e }}">
-          <td class="num-cell">{{ r.report_id }}</td>
+          <td class="num-cell col-opt">{{ r.report_id }}</td>
           <td>
             {% if r.officer %}
               <div class="sites-name-cell">{{ r.officer.username }}</div>
@@ -102,18 +102,18 @@
               <span class="text-secondary">&mdash;</span>
             {% endif %}
           </td>
-          <td>
+          <td class="col-opt">
             {{ r.monitoring_date.strftime('%Y-%m-%d') }}
             {# the visit date has no time; this is when the report arrived #}
             <div class="text-secondary small">Sent {{ r.submitted_at|datetime_ph }}</div>
           </td>
-          <td class="num-cell">{{ r.plots_recorded or '—' }}</td>
+          <td class="num-cell col-opt">{{ r.plots_recorded or '—' }}</td>
           <td class="num-cell sites-fw-semibold {% if r.survival_rate is none %}text-secondary{% elif r.survival_rate >= 85 %}text-success{% else %}text-danger{% endif %}"
               {% if r.survival_rate is none %}title="No seedlings actually planted on record for this site"{% endif %}>
             {{ r.survival_rate|survival }}
           </td>
-          <td class="num-cell">{% if r.sampling_intensity is not none %}{{ r.sampling_intensity }}%{% else %}&mdash;{% endif %}</td>
-          <td class="num-cell">{{ r.photos | length }}</td>
+          <td class="num-cell col-opt">{% if r.sampling_intensity is not none %}{{ r.sampling_intensity }}%{% else %}&mdash;{% endif %}</td>
+          <td class="num-cell col-opt">{{ r.photos | length }}</td>
           <td>
             {% if flagged %}
               <span class="rep-badge-flag">{{ flagged }} flagged</span>

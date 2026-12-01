@@ -6,9 +6,11 @@
 
 {% block extra_head %}
 <style>
+  /* The barangay tiles fill the row: as many 140px+ columns as fit, each
+     stretched to share the width. Phones get two columns (further down). */
   .profile-strip {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0.75rem;
     margin-bottom: 1rem;
   }

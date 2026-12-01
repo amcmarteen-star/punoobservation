@@ -23,18 +23,18 @@
   <div class="um-panel-head"><h3>To do</h3></div>
   <div style="padding: 1.25rem;">
     {% if d.todo %}
-    <table class="um-table">
+    <table class="um-table um-stack">
       <thead>
         <tr><th>Site</th><th>Visit</th><th>Target date</th><th>Status</th><th></th></tr>
       </thead>
       <tbody>
         {% for t in d.todo %}
         <tr style="{{ 'background: rgba(185,28,28,0.08);' if t.overdue else '' }}">
-          <td>{{ t.site_name }}</td>
-          <td>{{ t.visit_type }}</td>
-          <td>{{ t.target_date.strftime('%d %b %Y') if t.target_date else 'No target date' }}</td>
-          <td>{{ 'Overdue' if t.overdue else 'Open' }}</td>
-          <td><a class="um-btn-ghost" href="{{ url_for('visits.site_visits', site_id=t.site.site_id) }}" aria-label="Open {{ t.site_name }}">Open</a></td>
+          <td data-label="Site">{{ t.site_name }}</td>
+          <td data-label="Visit">{{ t.visit_type }}</td>
+          <td data-label="Target date">{{ t.target_date.strftime('%d %b %Y') if t.target_date else 'No target date' }}</td>
+          <td data-label="Status">{{ 'Overdue' if t.overdue else 'Open' }}</td>
+          <td data-label=""><a class="um-btn-ghost" href="{{ url_for('visits.site_visits', site_id=t.site.site_id) }}" aria-label="Open {{ t.site_name }}">Open</a></td>
         </tr>
         {% endfor %}
       </tbody>
