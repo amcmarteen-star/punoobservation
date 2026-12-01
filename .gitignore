@@ -33,3 +33,9 @@ reseed_log_*.txt
 
 # A second local copy of the project, kept on this machine only.
 /punoobservation/
+
+# Backups folder (dumps and reseed logs).
+/backups/
+
+# Dev-only screenshots from scripts/tools/screenshot_audit.py
+/audit_screens/

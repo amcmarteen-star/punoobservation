@@ -499,10 +499,17 @@ def run_profile(app, as_, indiv, leader):
           and f'value="{u.email_address}"' in page)
 
     lpage = as_(leader, 'syn_leader_d').get('/dashboard').get_data(as_text=True)
-    m = re.search(r'class="role-pill-role role-pill-org" title="([^"]+)">([^<]+)<', lpage)
-    check('10 sidebar org line carries the full text as a tooltip',
-          m is not None and m.group(1) == m.group(2)
-          and m.group(1).startswith('Partner Org Leader'))
+    # The profile card: line 2 is the bare position (no "User", no org
+    # name); the card's tooltip carries the full role and organization.
+    card = re.search(r'<a class="role-pill"\s+href="([^"]+)"\s+title="([^"]+)">', lpage)
+    line2 = re.search(r'class="role-pill-role">([^<]+)<', lpage)
+    check('10 sidebar card: line 2 is the position only',
+          line2 is not None and line2.group(1) == 'Partner Org Leader')
+    check('10 sidebar card: the tooltip carries the full role and organization',
+          card is not None and 'Partner Org Leader · ' in card.group(2)
+          .replace('&middot;', '·'))
+    check('10 sidebar card: a leader\'s card opens My Organization',
+          card is not None and card.group(1) == '/org/members')
 
 
 def main():

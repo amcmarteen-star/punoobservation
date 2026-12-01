@@ -79,10 +79,18 @@
   {# 1. over time: hectares per year #}
   <section class="cd-chart" id="cd-years-chart" tabindex="-1" aria-labelledby="cd-years-title">
     <h3 id="cd-years-title">{{ c.years_title }}</h3>
-    {% if c.years %}
+    {% if c.years|length == 1 %}
+      {# One year is a figure, not a chart. #}
+      <p class="dash-figure"><strong>{{ c.years[0].area }} ha</strong>
+        contracted in {{ c.years[0].year }}</p>
+    {% elif c.years %}
       <div class="cd-box"><canvas id="cd-years" role="img" aria-label="Hectares contracted per year"></canvas></div>
     {% else %}
       <p class="cd-empty">No contract years recorded yet.</p>
+    {% endif %}
+    {% if c.years_no_year_area %}
+      {# so this section adds up to the Area tile #}
+      <p class="cd-empty">Plus {{ c.years_no_year_area }} ha at sites with no contract year.</p>
     {% endif %}
   </section>
 
@@ -198,14 +206,13 @@
 
     // 1. hectares per year
     var yearsEl = document.getElementById("cd-years");
-    if (yearsEl && CD.years.length) {
+    if (yearsEl && CD.years.length > 1) {
       new Chart(yearsEl, {
-        type: "line",
+        type: "bar",
         data: {
           labels: CD.years.map(function (y) { return y.label; }),
           datasets: [{ label: "Hectares", data: CD.years.map(function (y) { return y.area; }),
-                       fill: true, tension: 0, borderColor: "#4f7a5c",
-                       backgroundColor: "rgba(127,168,138,0.25)" }]
+                       backgroundColor: "#4f7a5c" }]
         },
         options: { responsive: true, maintainAspectRatio: false,
                    plugins: { legend: { display: false } },

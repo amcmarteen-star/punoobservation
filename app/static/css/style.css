@@ -326,6 +326,7 @@ html:has(> body.app-body) {
     --side-text-strong: #ffffff;
     --side-text-dim: rgba(255, 255, 255, 0.52);
     --side-accent: #7fd8a8;
+    --side-role-text: rgba(255, 255, 255, 0.7);
 
     /* the saved width when there is one (set in Base.html before paint) */
     width: var(--sidebar-init-w, 272px);
@@ -605,14 +606,31 @@ html:has(> body.app-body) {
 }
 
 .role-pill-username {
-    color: #ffffff;
+    color: var(--side-text-strong);
     font-weight: 600;
     font-size: 1rem;
 }
 
+/* Line 2, muted. The sidebar ground is the same dark green in light and
+   dark mode, so one value reads in both (about 7:1 on that ground). */
 .role-pill-role {
-    color: var(--side-accent);
+    color: var(--side-role-text);
     font-size: 0.875rem;
+}
+
+/* The card is a link (My Organization or My Account). */
+a.role-pill {
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+a.role-pill:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+a.role-pill:focus-visible {
+    outline: 2px solid var(--side-accent);
+    outline-offset: 2px;
 }
 
 /* overflow-x is pinned to hidden because setting only overflow-y makes the
@@ -686,9 +704,7 @@ html:has(> body.app-body) {
 /* Long labels wrap to a second line instead of being cut off. The sidebar
    itself is nowrap (for the collapse animation), so wrapping is turned
    back on here. Two lines at most; a third is clipped. */
-.nav-link-text,
-.role-pill-username,
-.role-pill-role {
+.nav-link-text {
     min-width: 0;
     white-space: normal;
     /* breaks between words; splits a word only if it cannot fit alone */
@@ -701,8 +717,19 @@ html:has(> body.app-body) {
     overflow: hidden;
 }
 
+/* The profile card is exactly two lines: each one ends in "..." if it
+   is too long. The card's tooltip carries the full text. */
 .role-pill-text {
     min-width: 0;
+}
+
+.role-pill-username,
+.role-pill-role {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .nav-link:hover {
@@ -6648,4 +6675,18 @@ body.help-open {
    the width with ellipsis instead of taking the 720px scroll minimum. */
 table.um-table.um-stack {
     min-width: 0 !important;
+}
+
+/* A per-year chart with only one year shows the number instead. */
+.dash-figure {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-body);
+}
+
+.dash-figure strong {
+    display: block;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    color: var(--text-heading);
 }

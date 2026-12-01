@@ -45,6 +45,56 @@
   </div>
 </div>
 
+<div class="um-panel" id="dash-awaiting" tabindex="-1">
+  <div class="um-panel-head"><h3>Awaiting approval</h3></div>
+  <div style="padding: 1.25rem;">
+    {% if d.pending_visits %}
+    <table class="um-table um-stack">
+      <thead>
+        <tr><th>Site</th><th>Visit</th><th>Date recorded</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for v in d.pending_visits %}
+        <tr>
+          <td data-label="Site">{{ v.site.site_name if v.site else '—' }}</td>
+          <td data-label="Visit">{{ v.visit_type }}</td>
+          <td data-label="Date recorded">{{ v.submitted_at|datetime_ph }}</td>
+          <td data-label=""><a class="um-btn-ghost" href="{{ url_for('visits.visit_detail', visit_id=v.visit_id) }}" aria-label="Open the visit to {{ v.site.site_name if v.site else 'this site' }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>No visits are waiting for your CENRO.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="um-panel" id="dash-week" tabindex="-1">
+  <div class="um-panel-head"><h3>Visits this week</h3></div>
+  <div style="padding: 1.25rem;">
+    {% if d.week_visits %}
+    <table class="um-table um-stack">
+      <thead>
+        <tr><th>Site</th><th>Visit</th><th>Visit date</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for v in d.week_visits %}
+        <tr>
+          <td data-label="Site">{{ v.site.site_name if v.site else '—' }}</td>
+          <td data-label="Visit">{{ v.visit_type }}</td>
+          <td data-label="Visit date">{{ v.visit_date.strftime('%d %b %Y') }}</td>
+          <td data-label=""><a class="um-btn-ghost" href="{{ url_for('visits.visit_detail', visit_id=v.visit_id) }}" aria-label="Open the visit to {{ v.site.site_name if v.site else 'this site' }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>No visits recorded since Monday.</p>
+    {% endif %}
+  </div>
+</div>
+
 <div class="um-panel">
   <div class="um-panel-head"><h3>Your assigned sites</h3></div>
   <div style="padding: 1.25rem;">

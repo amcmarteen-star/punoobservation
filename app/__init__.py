@@ -56,7 +56,7 @@ def create_app():
         from app.models import SpeciesCategory
         return db.session.query(SpeciesCategory.query.exists()).scalar()
     app.jinja_env.globals['purposes_classified'] = purposes_classified
-    for _name in ('system_role_label', 'org_position_label',
+    for _name in ('system_role_label', 'org_position_label', 'org_position',
                   'user_role_label', 'user_org_label'):
         app.jinja_env.globals[_name] = getattr(roles, _name)
 

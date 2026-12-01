@@ -463,20 +463,27 @@ def run_drill(app, s, org_id, urdaneta, provincial):
     citizen.org_role = 'leader'
     db.session.commit()
     lhtml = member.get('/dashboard').get_data(as_text=True)
-    check('5 leader: tiles jump to org sites, years and survival',
+    # Sites opens the map section (official sites, like the tile), not the
+    # organization table, which also lists sites under review.
+    check('5 leader: tiles jump to the sites map, years and survival',
           [tile(lhtml, l)[0] for l in ('Sites', 'Seedlings (contracted)', 'Survival')]
-          == ['#dash-org-sites', '#dash-years', '#dash-survival']
-          and all(f'id="{x}"' in lhtml for x in ('dash-org-sites', 'dash-years', 'dash-survival')))
+          == ['#dash-sites', '#dash-years', '#dash-survival']
+          and all(f'id="{x}"' in lhtml for x in ('dash-sites', 'dash-years', 'dash-survival')))
     citizen.organization_id = citizen.org_role = citizen.org_status = None
     db.session.commit()
 
     officer = app.test_client()
     base.login(officer, s.officer_id, s.officer_name, 'field_officer', 'Urdaneta City')
     ohtml = officer.get('/dashboard').get_data(as_text=True)
-    check('5 officer: every tile jumps to the to-do list',
-          all(tile(ohtml, l)[0] == '#dash-todo' for l in
-              ('Visits this week', 'Overdue', 'Awaiting approval'))
-          and jumps_to(ohtml, '#dash-todo'))
+    # Each tile opens the list of exactly what it counts.
+    check('5 officer: each tile jumps to its own list',
+          [tile(ohtml, l)[0] for l in ('Visits this week', 'Overdue', 'Awaiting approval')]
+          == ['#dash-week', '#dash-todo', '#dash-awaiting']
+          and all(jumps_to(ohtml, x) for x in ('#dash-week', '#dash-todo', '#dash-awaiting')))
+    nonzero = sum(1 for l in ('Visits this week', 'Overdue', 'Awaiting approval')
+                  if tile(ohtml, l)[1] != '0')
+    check('5 officer: "See list" only on tiles with a count above 0',
+          ohtml.count('See list') == nonzero, f'{ohtml.count("See list")} vs {nonzero}')
 
 
 def run_years():

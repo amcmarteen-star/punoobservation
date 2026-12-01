@@ -63,10 +63,18 @@
 <div class="um-panel" id="dash-years" tabindex="-1">
   <div class="um-panel-head"><h3>Seedlings contracted per year</h3></div>
   <div style="padding: 1.25rem;">
-    {% if d.years %}
-      <div style="position: relative; height: 260px;"><canvas id="years-chart" aria-label="Seedlings contracted per year"></canvas></div>
+    {% if d.years|length == 1 %}
+      {# One year is a figure, not a chart. #}
+      <p class="dash-figure"><strong>{{ '{:,}'.format(d.years[0].target) }}</strong>
+        seedlings contracted in {{ d.years[0].year }}</p>
+    {% elif d.years %}
+      <div style="position: relative; height: 260px;"><canvas id="years-chart" role="img" aria-label="Seedlings contracted per year"></canvas></div>
     {% else %}
       <p>No sites with a planting year yet.</p>
+    {% endif %}
+    {% if d.years_no_year %}
+      {# so this section adds up to the Seedlings tile #}
+      <p class="text-secondary small" style="margin: 0.5rem 0 0;">Plus {{ '{:,}'.format(d.years_no_year) }} seedlings at sites with no contract year.</p>
     {% endif %}
   </div>
 </div>
@@ -124,14 +132,17 @@
     if (!el || !window.Chart) return;
     var years = {{ d.years|tojson }};
     new Chart(el, {
-      type: "line",
+      type: "bar",
       data: {
         labels: years.map(function (y) { return String(y.year); }),
         datasets: [
-          { label: "Contracted", data: years.map(function (y) { return y.target; }), tension: 0.3 }
+          { label: "Seedlings contracted", data: years.map(function (y) { return y.target; }),
+            backgroundColor: "#4f7a5c" }
         ]
       },
-      options: { responsive: true, maintainAspectRatio: false }
+      options: { responsive: true, maintainAspectRatio: false,
+                 plugins: { legend: { display: false } },
+                 scales: { y: { beginAtZero: true } } }
     });
   })();
 </script>

@@ -1205,6 +1205,43 @@
     flex-wrap: wrap;
   }
 
+  /* Desktop: Heat map and Show as stay on one row. The search boxes
+     give up width instead (they used to grow and squeeze this group
+     into two rows even on a wide screen). */
+  @media (min-width: 861px) {
+    .map-topbar .tb-heat {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+    }
+    /* When the three boxes do not fit beside the filters (1280-1536),
+       the search group moves to its own row, boxes still side by side,
+       instead of stacking them on top of each other. */
+    .map-topbar {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
+    }
+    /* #mapTopbar: these must beat the general toolbar-search rule
+       further down the file. */
+    #mapTopbar .tb-search {
+      flex: 1 1 27rem;
+      min-width: 27rem;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+    }
+    #mapTopbar .tb-search .place-picker {
+      display: flex;
+      gap: 0.5rem;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+    #mapTopbar .map-search-field {
+      flex: 0 1 11rem;
+      min-width: 7rem;
+    }
+  }
+
   .map-topbar .heat-view select {
     min-width: 9rem;
   }

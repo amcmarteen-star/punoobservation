@@ -54,7 +54,7 @@ from sqlalchemy.orm import contains_eager, selectinload
 
 from app.models import (
     Location, Notification, ReforestationRecord, Site, SiteVisit,
-    SiteVisitPhoto, VisitAssignment,
+    SiteVisitPhoto, User, VisitAssignment,
 )
 from app.services.boundary_publication import (
     NOT_SUITABLE, apply_publication, publication_problem,
@@ -65,6 +65,7 @@ from app.services.monitoring import (
     MIN_BOUNDARY_POINTS, build_boundary, inspect_photo, save_photo,
 )
 from app.services.request_site import proposed_area_for_site
+from app.services.request_timeline import can_see_request
 from app.services.visit_assignment import (
     VISIT_TYPES, assign_officer, assignment_problem, close_site,
     email_assignment, officers_for, open_assignment_for,
@@ -119,10 +120,28 @@ def _can_review(site):
             and current_cenro() is not None and current_cenro() == site.cenro)
 
 
+STAFF_ONLY_MESSAGE = ("Site visit details are for CENRO staff. You can follow "
+                      "your request's progress here.")
+
+
+def _send_to_request(site=None):
+    """For a requester or leader who opened a site-visit page: say why,
+    and show the related request when they may see it, else My Requests."""
+    flash(STAFF_ONLY_MESSAGE, "info")
+    req = site.source_request if site is not None else None
+    user = db.session.get(User, session.get('user_id'))
+    if req is not None and user is not None and can_see_request(user, req):
+        return redirect(url_for('dashboard.request_detail',
+                                request_id=req.request_id))
+    return redirect(url_for('dashboard.requests_page'))
+
+
 def _visitable_site(site_id):
     """The site, if it takes visits (made from a request) and the user
     may see it; otherwise a redirect to send them away with."""
     site = db.session.get(Site, site_id)
+    if site is not None and not can_see_unofficial_sites():
+        return None, _send_to_request(site)
     if site is None or not _can_view(site):
         flash("That site is not in your jurisdiction.", "danger")
         return None, redirect(url_for('dashboard.Reforestation_sites'))
@@ -163,8 +182,7 @@ def index():
     An officer's own open assignments are also listed above the table.
     """
     if not can_see_unofficial_sites():
-        flash("Site visits are for DENR staff.", "warning")
-        return redirect(url_for('dashboard.index'))
+        return _send_to_request()
 
     # Locations come with the join, and every site's visits in one more
     # query, so the page costs the same few queries for 2 sites or 200.
@@ -537,6 +555,8 @@ def new_visit(site_id):
 @login_required
 def visit_detail(visit_id):
     visit = db.session.get(SiteVisit, visit_id)
+    if visit is not None and not can_see_unofficial_sites():
+        return _send_to_request(visit.site)
     if visit is None or not _can_view(visit.site):
         flash("That site visit is not in your jurisdiction.", "danger")
         return redirect(url_for('dashboard.Reforestation_sites'))

@@ -129,23 +129,34 @@
           </button>
         </div>
 
-        <div class="role-pill">
-          {% if session.username %}
+        {% if session.username %}
+        {# Two lines: the username, then the most specific role label --
+           the organization position for a normal user (never "User"),
+           the system role for staff. The full role and organization are
+           in the tooltip. Opens My Organization for an active leader,
+           My Account for everyone else. #}
+        {% set _org_lbl = org_position_label(session.role, org_role, org_status, my_org.organization_name if my_org else None) %}
+        {% set _pos = org_position(session.role, org_role, org_status) %}
+        {% set _role_lbl = _pos if _pos else system_role_label(session.role, session.cenro) %}
+        {% set _full_lbl = system_role_label(session.role, session.cenro) ~ (' · ' ~ _org_lbl if _org_lbl else '') %}
+        {% set _is_leader = org_role == 'leader' and org_status == 'active' %}
+        <a class="role-pill"
+           href="{{ url_for('organization.members_page') if _is_leader else url_for('dashboard.my_account') }}"
+           title="{{ session.username }} · {{ _full_lbl }}">
           {% set avatar_class = 'role-avatar' %}
           {# Signed in = online, so the dot is always shown here. #}
           <span class="role-avatar-wrap">
             {% include 'partials/_avatar.html' %}
-            <span class="online-dot" title="Online" aria-label="Online"></span>
+            <span class="online-dot" aria-hidden="true"></span>
           </span>
-          <div class="role-pill-text">
+          <span class="role-pill-text">
             <span class="role-pill-username">{{ session.username }}</span>
-            <span class="role-pill-role">{{ system_role_label(session.role, session.cenro) }}</span>
-            {% set _org_lbl = org_position_label(session.role, org_role, org_status, my_org.organization_name if my_org else None) %}
-            {% if _org_lbl %}<span class="role-pill-role role-pill-org" title="{{ _org_lbl }}">{{ _org_lbl }}</span>{% endif %}
-          </div>
-          {% else %}
-          <span class="role-dot"></span> Guest {% endif %}
-        </div>
+            <span class="role-pill-role">{{ _role_lbl }}</span>
+          </span>
+        </a>
+        {% else %}
+        <div class="role-pill"><span class="role-dot"></span> Guest</div>
+        {% endif %}
 
         <nav class="sidebar-nav">
           <p class="nav-section-title">Main</p>

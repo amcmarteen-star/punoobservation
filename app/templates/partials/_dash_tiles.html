@@ -2,7 +2,8 @@
    A tone of 'below' is the alert colour; 'neutral' and 'ok' are not alerts.
    A tile with `href` is a link to a section on the same page ('#id'): it scrolls
    there and highlights it. Optional `metric` also picks that map metric;
-   optional `go` replaces the "See chart" hint. Works without JavaScript. #}
+   optional `go` replaces the "See chart" hint. Optional `count`: when it
+   is 0 the hint is hidden. Works without JavaScript. #}
 <style>
   .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
                 gap: 0.75rem; margin: 1rem 0; }
@@ -35,7 +36,10 @@
     <span class="dash-tile-label">{{ t.label }}</span>
     <span class="dash-tile-value">{{ t.value }}</span>
     <span class="dash-tile-sub">{{ t.sub }}</span>
+    {# No "See list" for an empty count: there is nothing to see. #}
+    {% if t.count is not defined or t.count %}
     <span class="dash-tile-go" aria-hidden="true">{{ t.go or 'See chart' }} &darr;</span>
+    {% endif %}
   </a>
   {% else %}
   {# A plain tile: nothing on this page explains it yet. #}

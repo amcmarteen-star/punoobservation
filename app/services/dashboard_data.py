@@ -86,7 +86,10 @@ def story_for(fig, where):
 
 MEMBER_SECTIONS = {'sites': '#dash-sites', 'seedlings': '#dash-sites',
                    'survival': '#dash-sites'}
-LEADER_SECTIONS = {'sites': '#dash-org-sites', 'seedlings': '#dash-years',
+# Each target shows exactly what its tile counts. The leader's "Sites"
+# tile used to open the organization table, which also lists sites under
+# review; the map section counts official sites only, like the tile.
+LEADER_SECTIONS = {'sites': '#dash-sites', 'seedlings': '#dash-years',
                    'survival': '#dash-survival'}
 
 
@@ -103,10 +106,11 @@ def tiles_for(fig, sections=MEMBER_SECTIONS):
                     'tone': 'below' if below else 'ok'}
     survival['href'] = sections['survival']
     return [
-        {'label': 'Sites', 'value': f"{fig['sites']:,}",
+        {'label': 'Sites', 'value': f"{fig['sites']:,}", 'count': fig['sites'],
          'sub': 'official sites', 'tone': 'neutral',
          'href': sections['sites'], 'go': 'See map'},
         {'label': 'Seedlings (contracted)', 'value': f"{fig['target']:,}",
+         'count': fig['target'],
          'sub': 'in the contracts', 'tone': 'neutral',
          'href': sections['seedlings']},
         survival,
@@ -236,9 +240,11 @@ def leader_context(user, org):
              .filter(Site.site_id.in_(official_site_ids(
                  Site.organization_id == org.organization_id))).all())
     by_year = {}
+    no_year = 0
     for site in sites:
         year = site.year_contracted
         if not year:
+            no_year += site_figures([site.site_id])['target']
             continue
         f = site_figures([site.site_id])
         bucket = by_year.setdefault(int(year), {'year': int(year),
@@ -280,6 +286,7 @@ def leader_context(user, org):
         },
         'gauge': fig['survival'],
         'years': years,
+        'years_no_year': no_year,
         'rows': rows,
         'invite_url': invite_url,
     }
@@ -324,26 +331,34 @@ def officer_context(user):
                              t['target_date'] or date.max))
 
     overdue_count = sum(1 for t in todo if t['overdue'])
-    visits_this_week = SiteVisit.query.filter(
+    # The visits behind the "this week" and "awaiting approval" tiles,
+    # listed on the dashboard so each tile opens exactly what it counts.
+    week_visits = (SiteVisit.query.filter(
         SiteVisit.user_id == user.user_id,
         SiteVisit.visit_date >= week_start,
         SiteVisit.visit_date <= today,
-    ).count()
+    ).order_by(SiteVisit.visit_date.desc()).all())
+    visits_this_week = len(week_visits)
     # Awaiting approval is the CENRO's step: a neutral tile, not an alert.
-    awaiting = SiteVisit.query.filter_by(user_id=user.user_id,
-                                         status='Pending').count()
+    pending_visits = (SiteVisit.query
+                      .filter_by(user_id=user.user_id, status='Pending')
+                      .order_by(SiteVisit.submitted_at.desc()).all())
+    awaiting = len(pending_visits)
 
     tiles = [
         {'label': 'Visits this week', 'value': f"{visits_this_week:,}",
+         'count': visits_this_week,
          'sub': 'recorded since Monday', 'tone': 'neutral',
-         'href': '#dash-todo', 'go': 'See list'},
+         'href': '#dash-week', 'go': 'See list'},
         {'label': 'Overdue', 'value': f"{overdue_count:,}",
+         'count': overdue_count,
          'sub': 'past the target date, no visit yet',
          'tone': 'below' if overdue_count else 'ok',
          'href': '#dash-todo', 'go': 'See list'},
         {'label': 'Awaiting approval', 'value': f"{awaiting:,}",
+         'count': awaiting,
          'sub': 'with your CENRO', 'tone': 'neutral',
-         'href': '#dash-todo', 'go': 'See list'},
+         'href': '#dash-awaiting', 'go': 'See list'},
     ]
     if not todo and not visits_this_week and not awaiting:
         story = "No visits are assigned to you yet."
@@ -354,5 +369,7 @@ def officer_context(user):
         'story': story,
         'tiles': tiles,
         'todo': todo,
+        'week_visits': week_visits,
+        'pending_visits': pending_visits,
         'points': _points([t['site'].site_id for t in todo]),
     }

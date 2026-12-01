@@ -4,11 +4,11 @@
 #     powershell -ExecutionPolicy Bypass -File scripts\tools\reseed.ps1
 #
 # STEPS (each stops the script if it fails):
-#   a. pg_dump the database to backup_before_reseed_<stamp>.dump
+#   a. pg_dump the database to backups\backup_before_reseed_<stamp>.dump
 #   b. python -m scripts.pipeline.seed_reference_data
 #   c. checks: active species count, and tree_id 66 = Bagras
 #   d. python -m scripts.tools.eval_split, then scripts.tools.species_coverage
-#   e. everything is printed AND saved to reseed_log_<stamp>.txt
+#   e. everything is printed AND saved to backups\logs\reseed_log_<stamp>.txt
 #
 # PASSWORD (optional pgpass.conf)
 #   This file holds no password. pg_dump will ask for the postgres
@@ -23,8 +23,9 @@
 $ErrorActionPreference = 'Continue'
 
 $Stamp  = Get-Date -Format 'yyyyMMdd_HHmm'
-$Dump   = "backup_before_reseed_$Stamp.dump"
-$Log    = "reseed_log_$Stamp.txt"
+New-Item -ItemType Directory -Force 'backups\logs' | Out-Null
+$Dump   = "backups\backup_before_reseed_$Stamp.dump"
+$Log    = "backups\logs\reseed_log_$Stamp.txt"
 $Python = '.venv\Scripts\python.exe'
 $DbName = 'punoobservation'
 $DbUser = 'postgres'

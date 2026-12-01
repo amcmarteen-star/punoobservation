@@ -343,14 +343,14 @@ def build_context(analytics, scope_name):
     # ---- KPI tiles: real sites; simulated counted apart, labelled ----------
     # Each tile jumps to the section on this page that explains it.
     tiles = [
-        {'label': 'Official sites', 'value': f"{total_sites:,}",
+        {'label': 'Official sites', 'value': f"{total_sites:,}", 'count': total_sites,
          'sub': f"{active_sites:,} active", 'tone': 'neutral',
          'href': '#cd-map-section'},
-        {'label': 'Area', 'value': f"{real_area:,.0f} ha",
+        {'label': 'Area', 'value': f"{real_area:,.0f} ha", 'count': real_area,
          'sub': 'under contract', 'tone': 'neutral', 'href': '#cd-years-chart'},
         # The spreadsheet's planted column repeats the contracted quantity,
         # so the tile shows contracted seedlings, with no percentage.
-        {'label': 'Seedlings (contracted)', 'value': f"{target:,}",
+        {'label': 'Seedlings (contracted)', 'value': f"{target:,}", 'count': target,
          'sub': 'in the contracts', 'tone': 'neutral',
          'href': '#cd-map-section', 'metric': 'seedlings'},
     ]
@@ -362,16 +362,19 @@ def build_context(analytics, scope_name):
     # Simulated: provincial and system admins only.
     if simulated_sites and current_cenro() is None:
         tiles.append({'label': 'Simulated sites',
-                      'value': f"{simulated_sites:,}",
+                      'value': f"{simulated_sites:,}", 'count': simulated_sites,
                       'sub': 'demonstration only, not in findings',
                       'tone': 'neutral', 'href': '#cd-map-section'})
 
     # ---- 1. hectares per year, real sites ----------------------------------
     by_year = {}
+    no_year_area = 0.0   # shown under the chart, so it adds up to the tile
     for site, _ in real:
         if site.year_contracted:
             y = int(site.year_contracted)
             by_year[y] = by_year.get(y, 0.0) + float(site.area_size_ha or 0)
+        else:
+            no_year_area += float(site.area_size_ha or 0)
     years, years_title = hectares_per_year(by_year)
 
     # ---- 2. gauge, real sites ------------------------------------------------
@@ -454,6 +457,7 @@ def build_context(analytics, scope_name):
         'story': story,
         'tiles': tiles,
         'years': years, 'years_title': years_title,
+        'years_no_year_area': round(no_year_area, 1),
         'survival': survival, 'gauge_title': gauge_title,
         'survival_text': pct(survival) if survival is not None else None,
         'ranked': ranked, 'bar_title': bar_title,
