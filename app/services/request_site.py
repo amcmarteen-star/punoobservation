@@ -480,3 +480,43 @@ def estimate_seedlings(area_ha, row_m, plant_m):
         return None
     # The inner round stops float noise like 3333.0000000001 becoming 3334.
     return math.ceil(round(area_ha * SQM_PER_HA / (row_m * plant_m), 6))
+
+
+# ----------------------------------------------------------------------
+# what was submitted, for the request detail pages
+# ----------------------------------------------------------------------
+
+def planting_type_label(density_per_ha):
+    """
+    The planting type behind a saved density. Only the density is stored,
+    so the type is read back from it: 1,667/ha is Timber (2 m x 3 m).
+    Types that share a spacing are named together; any other density was
+    a custom spacing. None when no density was saved.
+    """
+    if not density_per_ha:
+        return None
+    names, spacing = [], None
+    for t in PLANTING_TYPES.values():
+        if round(10000 / (t['row_m'] * t['plant_m'])) == density_per_ha:
+            names.append(t['label'])
+            spacing = f"{t['row_m']} m × {t['plant_m']} m"
+    if not names:
+        return "Custom spacing"
+    return " or ".join(names) + f" ({spacing})"
+
+
+def request_view(req):
+    """Everything the shared request block (partials/_request_submitted.html)
+    needs beyond the request itself: the drawn area, the barangay outline
+    under it, and the planting type."""
+    from app.routes.dashboard import _load_barangay_geometry
+    boundary = boundary_dict(req.boundary_geojson)
+    outline = None
+    if req.location and (req.latitude is not None or boundary):
+        outline = _load_barangay_geometry(req.location.municipality,
+                                          req.location.barangay)
+    return {
+        'boundary': boundary,
+        'outline': outline,
+        'planting_type': planting_type_label(req.planting_density_per_ha),
+    }

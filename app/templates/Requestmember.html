@@ -50,6 +50,7 @@
   .rm-card-icon svg { width: 1.05rem; height: 1.05rem; }
   .rm-card-head h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-heading); }
   .rm-card .req-stepper { margin: 0; }
+  .rm-main { min-width: 0; }
 
   .rm-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin: 0; }
   .rm-field { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
@@ -124,44 +125,9 @@
 </header>
 
 <div class="rm-grid">
-  <section class="rm-card" aria-labelledby="rm-request-title">
-    <div class="rm-card-head">
-      <span class="rm-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg></span>
-      <h3 id="rm-request-title">The request</h3>
-    </div>
-
-    <dl class="rm-fields">
-      <div class="rm-field">
-        <dt>Sent</dt>
-        <dd>{{ req.date_submitted|datetime_ph }}</dd>
-      </div>
-      <div class="rm-field">
-        <dt>Contact</dt>
-        {% if req.contact_name %}
-        <dd>{{ req.contact_name }}{% if req.contact_number %} &middot; {{ req.contact_number }}{% endif %}</dd>
-        {% else %}<dd class="is-empty">not stated</dd>{% endif %}
-      </div>
-      {% if req.description %}
-      <div class="rm-field is-wide">
-        <dt>Description</dt>
-        <dd class="is-text">{{ req.description }}</dd>
-      </div>
-      {% endif %}
-      <div class="rm-field is-wide">
-        <dt>Documents</dt>
-        {% if req.attachments %}
-        <dd class="rm-docs">
-          {% for a in req.attachments %}
-          <a class="rm-doc" href="{{ url_for('static', filename=a.file_url) }}" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.234 20.252 21 12.3"/><path d="m16 6-8.414 8.586a2 2 0 0 0 0 2.828 2 2 0 0 0 2.828 0l8.414-8.586a4 4 0 0 0 0-5.656 4 4 0 0 0-5.656 0l-8.415 8.585a6 6 0 1 0 8.486 8.486"/></svg>
-            {{ a.original_name or 'document' }}
-          </a>
-          {% endfor %}
-        </dd>
-        {% else %}<dd class="is-empty">none</dd>{% endif %}
-      </div>
-    </dl>
-
+  <div class="rm-main">
+    {# The same block the CENRO's page shows: everything submitted. #}
+    {% include 'partials/_request_submitted.html' %}
     <div class="rm-actions">
       <a class="rm-btn" href="{{ back_url }}">
         {% if staff %}
@@ -173,7 +139,7 @@
         {% endif %}
       </a>
     </div>
-  </section>
+  </div>
 
   <section class="rm-card rm-steps-card" aria-labelledby="rm-steps-title">
     <div class="rm-card-head">

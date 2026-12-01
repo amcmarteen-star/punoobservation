@@ -62,7 +62,7 @@ from app.services.boundary_publication import (
 from app.services.mailer import email_link, send_template
 from app.services.notify import active_leader_ids, notify
 from app.services.monitoring import (
-    MIN_BOUNDARY_POINTS, build_boundary, inspect_photo, save_photo,
+    MIN_BOUNDARY_POINTS, border_problems, build_boundary, inspect_photo, save_photo,
 )
 from app.services.request_site import proposed_area_for_site
 from app.services.request_timeline import can_see_request
@@ -461,6 +461,17 @@ def new_visit(site_id):
     problem = upload_problem(site_files + corner_files)
     if problem:
         errors.append(problem)
+
+    # Photos taken outside the barangay (beyond 30 m) are refused, with the
+    # same message the form shows (static/js/border-check.js). No-GPS
+    # photos pass and are flagged below, as before.
+    from app.routes.dashboard import _load_barangay_geometry
+    if not problem and site.location:
+        errors.extend(border_problems(
+            [("Photo", site_files), ("Corner", corner_files)],
+            _load_barangay_geometry(site.location.municipality,
+                                    site.location.barangay),
+            site.location.barangay))
 
     if errors:
         return render(form, errors)

@@ -1,0 +1,164 @@
+{# Everything the requester submitted, the same for the requester, the
+   organization's leaders and the CENRO. Needs `req` and `rv` from
+   app/services/request_site.py request_view(req).
+
+   Suggested species are worked out live on the form (/api/recommend) and
+   are not saved with the request, so this block says "not stored". #}
+<style>
+  .rs-card {
+    padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface-1); box-shadow: var(--sh-sm); min-width: 0; margin-bottom: 1.25rem;
+  }
+  .rs-card h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; color: var(--text-heading); }
+  .rs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin: 0; }
+  .rs-field { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); min-width: 0; }
+  .rs-field.is-wide { grid-column: 1 / -1; }
+  .rs-field dt { margin: 0 0 0.2rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
+                 text-transform: uppercase; color: var(--text-2); }
+  .rs-field dd { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--text-heading); overflow-wrap: anywhere; }
+  .rs-field dd.is-empty { font-weight: 500; color: var(--text-3); font-style: italic; }
+  .rs-field dd.is-text { font-weight: 500; line-height: 1.6; color: var(--text-body); white-space: pre-line; }
+  .rs-sub { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 500; color: var(--text-2); }
+  .rs-map { height: 300px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+  .rs-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.7rem; font-size: 0.8rem; color: var(--text-body); }
+  .rs-legend a { color: var(--brand-text); font-weight: 600; }
+  .rs-docs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .rs-doc {
+    display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
+    padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface-1); font-size: 0.82rem; font-weight: 600;
+    color: var(--brand-text); text-decoration: none; overflow-wrap: anywhere;
+  }
+  .rs-doc:hover { border-color: var(--ok-solid); background: var(--ok-bg); }
+  @media (max-width: 640px) {
+    .rs-fields { grid-template-columns: 1fr; }
+    .rs-card { padding: 1.05rem; }
+    .rs-map { height: 240px; }
+  }
+</style>
+
+<section class="rs-card" aria-labelledby="rs-request-title" id="rs-request">
+  <h3 id="rs-request-title">What was submitted</h3>
+  <dl class="rs-fields">
+    <div class="rs-field">
+      <dt>Request type</dt>
+      <dd>{{ req.request_type }}</dd>
+    </div>
+    <div class="rs-field">
+      <dt>Municipality / barangay</dt>
+      {% if req.location %}<dd>{{ req.location.barangay }}, {{ req.location.municipality }}</dd>
+      {% else %}<dd class="is-empty">not stated</dd>{% endif %}
+    </div>
+    {% if req.adopted_site %}
+    <div class="rs-field is-wide">
+      <dt>Site to adopt</dt>
+      <dd>{{ req.adopted_site.site_name }}
+        {% if req.adopted_site.area_size_ha %}<span class="rs-sub">{{ req.adopted_site.area_size_ha }} ha recorded</span>{% endif %}</dd>
+    </div>
+    {% endif %}
+    <div class="rs-field">
+      <dt>Area</dt>
+      {% if req.proposed_area_ha or req.boundary_area_ha %}
+      <dd>{{ req.proposed_area_ha or ('%.2f'|format(req.boundary_area_ha)) }} ha
+        {% if req.boundary_area_ha %}<span class="rs-sub">drawn on the map: {{ '%.2f'|format(req.boundary_area_ha) }} ha</span>{% endif %}</dd>
+      {% else %}<dd class="is-empty">not stated</dd>{% endif %}
+    </div>
+    <div class="rs-field">
+      <dt>Planting type</dt>
+      {% if rv.planting_type %}
+      <dd>{{ rv.planting_type }}
+        <span class="rs-sub">{{ '{:,}'.format(req.planting_density_per_ha) }} seedlings per ha</span></dd>
+      {% else %}<dd class="is-empty">not chosen</dd>{% endif %}
+    </div>
+    <div class="rs-field">
+      <dt>Estimated seedlings</dt>
+      {% if req.estimated_seedlings %}
+      <dd>{{ '{:,}'.format(req.estimated_seedlings) }}
+        <span class="rs-sub">planning estimate, no allowance for replanting</span></dd>
+      {% else %}<dd class="is-empty">not estimated</dd>{% endif %}
+    </div>
+    <div class="rs-field">
+      <dt>Suggested species</dt>
+      <dd class="is-empty">not stored
+        <span class="rs-sub">The form suggests species live; the list is not saved with the request.</span></dd>
+    </div>
+    <div class="rs-field">
+      <dt>Land ownership</dt>
+      <dd{% if not req.land_ownership %} class="is-empty"{% endif %}>{{ req.land_ownership or 'not stated' }}</dd>
+    </div>
+    <div class="rs-field">
+      <dt>Current land use</dt>
+      <dd{% if not req.land_cover %} class="is-empty"{% endif %}>{{ req.land_cover or 'not stated' }}</dd>
+    </div>
+    <div class="rs-field is-wide">
+      <dt>Description</dt>
+      {% if req.description %}<dd class="is-text">{{ req.description }}</dd>
+      {% else %}<dd class="is-empty">none</dd>{% endif %}
+    </div>
+    <div class="rs-field">
+      <dt>Contact name</dt>
+      <dd{% if not req.contact_name %} class="is-empty"{% endif %}>{{ req.contact_name or 'not stated' }}</dd>
+    </div>
+    <div class="rs-field">
+      <dt>Contact number</dt>
+      <dd{% if not req.contact_number %} class="is-empty"{% endif %}>{{ req.contact_number or 'not stated' }}</dd>
+    </div>
+    <div class="rs-field is-wide">
+      <dt>Contact email</dt>
+      {% if req.contact_email %}<dd><a href="mailto:{{ req.contact_email }}">{{ req.contact_email }}</a></dd>
+      {% else %}<dd class="is-empty">not stated</dd>{% endif %}
+    </div>
+    <div class="rs-field is-wide">
+      <dt>Documents</dt>
+      {% if req.attachments %}
+      <dd class="rs-docs">
+        {% for a in req.attachments %}
+        <a class="rs-doc" href="{{ url_for('static', filename=a.file_url) }}" target="_blank" rel="noopener">
+          {{ a.original_name or 'document' }}{% if a.mime_type == 'application/pdf' %} (PDF){% endif %}
+        </a>
+        {% endfor %}
+      </dd>
+      {% else %}<dd class="is-empty">none</dd>{% endif %}
+    </div>
+  </dl>
+</section>
+
+<section class="rs-card" aria-labelledby="rs-map-title">
+  <h3 id="rs-map-title">Site on the map</h3>
+  {% if req.latitude is not none or rv.boundary %}
+    <div id="rs-map" class="rs-map" role="img" aria-label="Map of the requested site"></div>
+    <div class="rs-legend">
+      {% if req.latitude is not none %}
+        <span>Pin: {{ "%.6f"|format(req.latitude) }}, {{ "%.6f"|format(req.longitude) }}</span>
+        <a href="https://www.google.com/maps?q={{ req.latitude }},{{ req.longitude }}"
+           target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+      {% endif %}
+      {% if req.boundary_area_ha %}<span>Drawn area (green): {{ "%.2f"|format(req.boundary_area_ha) }} ha</span>{% endif %}
+      {% if rv.outline %}<span>Dashed line: {{ req.location.barangay }} outline (approximate)</span>{% endif %}
+    </div>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}" />
+    <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+    <script>
+      (function () {
+        const pin = {{ ([req.latitude, req.longitude] if req.latitude is not none else none) | tojson }};
+        const boundary = {{ rv.boundary | tojson }};
+        const outline = {{ rv.outline | tojson }};
+        const map = L.map("rs-map", { scrollWheelZoom: false });
+        L.tileLayer(MAP_TILES.street.url, { maxZoom: 19, attribution: MAP_TILES.street.attribution }).addTo(map);
+        if (outline) {
+          L.geoJSON(outline, { interactive: false,
+            style: { color: "#64748b", weight: 1.5, dashArray: "6 4", fill: false } }).addTo(map);
+        }
+        const site = L.featureGroup().addTo(map);
+        if (boundary) {
+          L.geoJSON(boundary, { style: { color: "#16a34a", weight: 2, fillColor: "#16a34a", fillOpacity: 0.2 } }).addTo(site);
+        }
+        if (pin) L.marker(pin).addTo(site);
+        if (boundary) map.fitBounds(site.getBounds(), { padding: [30, 30], maxZoom: 17 });
+        else map.setView(pin, 16);
+      })();
+    </script>
+  {% else %}
+    <p class="text-secondary" style="margin: 0;">The requester did not mark the site on the map.</p>
+  {% endif %}
+</section>

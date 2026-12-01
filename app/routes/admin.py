@@ -26,7 +26,9 @@ from app.services.monitoring import (
     save_species_photo, delete_species_photo, survival_text,
 )
 from app.services.wikipedia import refresh_species_summary, WikipediaUnavailable
-from app.services.request_site import boundary_dict, barangay_point, SITE_REQUEST_TYPES
+from app.services.request_site import (
+    boundary_dict, barangay_point, request_view, SITE_REQUEST_TYPES,
+)
 from app.services.export_report import build_sites_workbook
 from app.services.mailer import send_template, external_url, email_link
 from app.services.boundary_publication import (
@@ -1874,6 +1876,7 @@ def review_request_detail(request_id):
         'Requestdetail.html',
         active_page='review_requests',
         req=req,
+        rv=request_view(req),
         timeline=build_timeline(req),
         related=related,
         existing_sites=existing_sites,

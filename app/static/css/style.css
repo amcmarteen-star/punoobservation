@@ -6690,3 +6690,19 @@ table.um-table.um-stack {
     line-height: 1.2;
     color: var(--text-heading);
 }
+
+/* Barangay border check (static/js/border-check.js): why Submit is off. */
+.border-check-msg {
+    margin: 0.75rem 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--danger-line, #fecaca);
+    border-radius: 10px;
+    background: var(--danger-bg, #fef2f2);
+    color: var(--danger-strong, #991b1b);
+    font-size: 0.875rem;
+}
+
+.border-check-msg ul {
+    margin: 0.4rem 0 0;
+    padding-left: 1.2rem;
+}

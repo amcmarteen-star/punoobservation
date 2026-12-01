@@ -42,7 +42,7 @@ from app.services.request_site import (
     LAND_OWNERSHIP_CHOICES, LAND_COVER_CHOICES,
     parse_pin, parse_boundary, boundary_centre, boundary_points,
     points_outside, parse_spacing, density_from_spacing, estimate_seedlings,
-    PLANTING_TYPES, proposed_area_for_site, site_position,
+    PLANTING_TYPES, proposed_area_for_site, request_view, site_position,
     geometry_bbox, approximate_position,
 )
 from app.utils.timeutil import manila_now, format_datetime
@@ -57,7 +57,7 @@ from app.utils.jurisdiction import (
 from app.services.recommender_eval import species_evaluation
 import json, os, re
 from app.services.monitoring import (
-    DENR_THRESHOLD, survival_text, inspect_photo,
+    DENR_THRESHOLD, survival_text, inspect_photo, border_problems,
     extract_photo_metadata, check_timestamp, compute_survival,
     build_boundary, point_in_geojson, haversine_m, save_photo, save_request_file,
     is_request_document,
@@ -309,6 +309,19 @@ def locate_point():
         return jsonify({'found': False,
                         'message': 'That is not a valid position.'}), 400
     return jsonify(locate(current_app.static_folder, lat, lng))
+
+
+@dashboard_bp.route('/api/barangay-outline')
+@login_required
+def barangay_outline():
+    """The barangay's outline (GeoJSON geometry) for the monitoring form's
+    border check (static/js/border-check.js). null when there is none."""
+    muni = (request.args.get('municipality') or '').strip()
+    brgy = (request.args.get('barangay') or '').strip()
+    if not muni or not brgy:
+        return jsonify({'geometry': None}), 400
+    return jsonify({'geometry': _load_barangay_geometry(muni, brgy),
+                    'barangay': brgy})
 
 
 @dashboard_bp.route('/api/municipality/<name>')
@@ -1942,6 +1955,7 @@ def request_detail(request_id):
         'Requestmember.html',
         active_page='requests',
         req=req,
+        rv=request_view(req),
         timeline=build_timeline(req),
         staff=user.role in ('admin', 'superadmin'),
     )
@@ -2326,6 +2340,21 @@ def submit_report():
     if problem:
         flash(problem, "danger")
         return redirect(url_for('dashboard.reports_page'))
+
+    # Photos taken outside the barangay (beyond 30 m) are refused, with the
+    # same message the form shows (static/js/border-check.js). No-GPS
+    # photos pass and are flagged below, as before.
+    if site.location:
+        outside = border_problems(
+            [("Photo", request.files.getlist('plot_photos')),
+             ("Corner", request.files.getlist('boundary_photos'))],
+            _load_barangay_geometry(site.location.municipality,
+                                    site.location.barangay),
+            site.location.barangay)
+        if outside:
+            for msg in outside:
+                flash(msg, "danger")
+            return redirect(url_for('dashboard.reports_page'))
 
     # ---------- 3. create the report ----------
     report = MonitoringReport(

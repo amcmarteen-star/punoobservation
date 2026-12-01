@@ -66,27 +66,11 @@
 
   // ---- geometry -----------------------------------------------------------
 
-  // Ray casting on the outer ring, the same test as point_in_ring() on
-  // the server, so the browser and the server agree about the pin.
-  function ringContains(ring, x, y) {
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1];
-      const xj = ring[j][0], yj = ring[j][1];
-      if ((yi > y) !== (yj > y) &&
-          x < (xj - xi) * (y - yi) / (yj - yi + 1e-300) + xi) {
-        inside = !inside;
-      }
-    }
-    return inside;
-  }
-
-  function polygonsOf(geometry) {
-    if (!geometry) return [];
-    if (geometry.type === "Polygon") return [geometry.coordinates];
-    if (geometry.type === "MultiPolygon") return geometry.coordinates;
-    return [];
-  }
+  // Point-in-polygon lives in static/js/geo-check.js, shared with the
+  // site visit and monitoring forms. Same test as point_in_ring() on the
+  // server. The request form only warns; it never blocks.
+  const ringContains = window.GeoCheck.ringContains;
+  const polygonsOf = window.GeoCheck.polygonsOf;
 
   function bboxOf(feature) {
     const b = [180, 90, -180, -90];

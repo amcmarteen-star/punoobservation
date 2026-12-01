@@ -178,14 +178,14 @@
     </div>
     <div class="um-field">
       <label for="site_photos">Site photographs</label>
-      <input type="file" id="site_photos" name="site_photos" multiple accept="image/*"
+      <input type="file" id="site_photos" name="site_photos" multiple accept="image/*" data-border-label="Photo"
              data-upload-zone data-max-mb="{{ app_limits.maxFileMb }}"
              data-photo-preview data-photo-label="Site photographs" data-photo-gps>
       <p class="um-field-hint">The land as you found it.</p>
     </div>
     <div class="um-field">
       <label for="boundary_photos">Corner photographs &mdash; site boundary</label>
-      <input type="file" id="boundary_photos" name="boundary_photos" multiple accept="image/*"
+      <input type="file" id="boundary_photos" name="boundary_photos" multiple accept="image/*" data-border-label="Corner"
              data-upload-zone data-max-mb="{{ app_limits.maxFileMb }}"
              data-corner-preview="#cornerPreview"
              data-photo-preview data-photo-label="Corner photographs" data-photo-gps
@@ -221,6 +221,9 @@
       <textarea id="remarks" name="remarks" rows="3"
                 placeholder="What you found: land cover, access, people met, problems.">{{ form.get('remarks', '') }}</textarea>
     </div>
+    {# Photos outside the barangay: border-check.js lists them here and
+       turns Submit off. The server refuses them too. #}
+    <div class="border-check-msg" data-border-msg role="alert" hidden></div>
     <div class="d-flex justify-content-end gap-2 mt-3">
       <a href="{{ url_for('visits.site_visits', site_id=site.site_id) }}" class="um-btn-cancel">Cancel</a>
       <button type="submit" class="um-btn-confirm">Save site visit</button>
@@ -281,4 +284,7 @@
 <script type="application/json" id="corner-preview-config">{{ corner_preview | tojson }}</script>
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='js/corner-preview.js', v=asset_v) }}"></script>
+<script type="application/json" id="border-check-config">{{ {'barangay': corner_preview.barangay, 'barangayName': corner_preview.barangayName} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/geo-check.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='js/border-check.js', v=asset_v) }}"></script>
 {% endblock %}

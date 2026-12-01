@@ -625,6 +625,80 @@ def point_in_geojson(lon, lat, geojson_obj):
     return False
 
 
+# ----------------------------------------------------------------------
+# barangay border check (site visits and monitoring reports)
+# ----------------------------------------------------------------------
+
+# A photo this close outside the outline still counts as inside: the
+# barangay outlines are approximate and phone GPS drifts a few metres.
+BORDER_TOLERANCE_M = 30
+
+
+def metres_outside(lon, lat, geojson_obj):
+    """0 when the point is inside the outline, else how far outside it is,
+    in metres, to the nearest edge. None when there is no outline.
+
+    Same test as static/js/geo-check.js metresOutside(), so the form and
+    the server agree on every photo."""
+    if not geojson_obj:
+        return None
+    if point_in_geojson(lon, lat, geojson_obj):
+        return 0.0
+    geom = geojson_obj.get("geometry", geojson_obj) \
+        if geojson_obj.get("type") == "Feature" else geojson_obj
+    coords = geom.get("coordinates", [])
+    polygons = ([coords] if geom.get("type") == "Polygon"
+                else coords if geom.get("type") == "MultiPolygon" else [])
+    # flat metres around the point: fine over a few hundred metres
+    m_lat = 111132.0
+    m_lon = 111320.0 * math.cos(math.radians(lat))
+    best = None
+    for poly in polygons:
+        ring = poly[0] if poly else []
+        for i in range(len(ring) - 1):
+            ax = (ring[i][0] - lon) * m_lon
+            ay = (ring[i][1] - lat) * m_lat
+            bx = (ring[i + 1][0] - lon) * m_lon
+            by = (ring[i + 1][1] - lat) * m_lat
+            dx, dy = bx - ax, by - ay
+            seg = dx * dx + dy * dy
+            t = 0.0 if seg == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / seg))
+            d = math.hypot(ax + t * dx, ay + t * dy)
+            if best is None or d < best:
+                best = d
+    return best
+
+
+def border_problems(groups, barangay_geom, barangay_name):
+    """
+    The photos taken outside the barangay, beyond the tolerance, as the
+    messages the form shows: "Photo 3 is outside Bacag." Checked before
+    anything is saved, so a refused submission leaves nothing behind.
+
+    groups: [(label, [FileStorage, ...]), ...] such as ("Photo", site
+    photos) and ("Corner", corner photos). Photos with no GPS pass (they
+    are still flagged, as before), and so does everything when the
+    barangay has no outline.
+    """
+    if not barangay_geom:
+        return []
+    problems = []
+    for label, files in groups:
+        n = 0
+        for f in files:
+            if not f or not f.filename:
+                continue
+            n += 1
+            meta = extract_photo_metadata(f)
+            f.stream.seek(0)
+            if meta['latitude'] is None:
+                continue
+            out = metres_outside(meta['longitude'], meta['latitude'], barangay_geom)
+            if out is not None and out > BORDER_TOLERANCE_M:
+                problems.append(f"{label} {n} is outside {barangay_name}.")
+    return problems
+
+
 def haversine_m(lat1, lon1, lat2, lon2):
     """Great-circle distance in metres."""
     r = 6371000.0

@@ -266,9 +266,10 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
       The system reads the location and time out of each photo automatically.
       You do not type coordinates.
       <br /><br />
-      If a photo has no GPS data, or was taken far from the site, it is still
-      accepted &mdash; it is marked for the reviewing officer to check. Nothing
-      is rejected automatically.
+      A photo with no GPS data is still accepted &mdash; it is marked for the
+      reviewing officer to check. A photo taken outside the site's barangay
+      (more than 30 m from its outline) is not accepted: Submit stays off
+      until it is removed or retaken.
     </div>
 
     <div class="um-field">
@@ -277,6 +278,7 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
         type="file"
         name="plot_photos"
         id="plot_photos"
+        data-border-label="Photo"
         multiple
         accept="image/*"
         data-upload-zone
@@ -298,6 +300,7 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
         type="file"
         name="boundary_photos"
         id="boundary_photos"
+        data-border-label="Corner"
         multiple
         accept="image/*"
         data-upload-zone
@@ -342,6 +345,9 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
     </div>
 
     <div class="d-flex align-items-center gap-2 mt-3">
+      {# Photos outside the barangay: border-check.js lists them here and
+         turns Submit off. The server refuses them too. #}
+      <div class="border-check-msg" data-border-msg role="alert" hidden></div>
       <button type="submit" class="um-btn-add" id="reportSubmitBtn">
         <svg
           viewBox="0 0 24 24"
@@ -1053,4 +1059,37 @@ endblock %} {% set active_page = 'reports' %} {% block content %}
   })();
 </script>
 
+{# Barangay border check: photos outside the chosen site's barangay turn
+   Submit off (border-check.js); the server refuses them too. The outline
+   is loaded for whichever barangay is chosen, including a preset one. #}
+<script src="{{ url_for('static', filename='js/geo-check.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='js/border-check.js', v=asset_v) }}"></script>
+<script>
+  (function () {
+    const muniSel = document.getElementById("municipality");
+    const brgySel = document.getElementById("barangay");
+    let loaded = "";
+    function ensureOutline() {
+      const m = muniSel.value, b = brgySel.value;
+      const key = m + "|" + b;
+      if (key === loaded) return;
+      loaded = key;
+      if (!m || !b) { window.BorderCheck.setOutline(null, null); return; }
+      fetch("/api/barangay-outline?municipality=" + encodeURIComponent(m)
+            + "&barangay=" + encodeURIComponent(b))
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (loaded === key) window.BorderCheck.setOutline(d.geometry, b); })
+        .catch(function () { /* the server still checks */ });
+    }
+    ["change"].forEach(function (ev) {
+      brgySel.addEventListener(ev, ensureOutline);
+      document.getElementById("site_id").addEventListener(ev, ensureOutline);
+    });
+    document.querySelectorAll("input[data-border-label]").forEach(function (i) {
+      i.addEventListener("click", ensureOutline);
+      i.addEventListener("change", ensureOutline);
+    });
+    setTimeout(ensureOutline, 1500);   // after a preset site is filled in
+  })();
+</script>
 {% endblock %}

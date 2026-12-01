@@ -4705,6 +4705,7 @@
   loadMapData();
 </script>
 {% if request_mode %}
+<script src="{{ url_for('static', filename='js/geo-check.js', v=asset_v) }}"></script>
 <script src="{{ url_for('static', filename='js/request-mode.js', v=asset_v) }}"></script>
 {% endif %}
 {% endblock %}
