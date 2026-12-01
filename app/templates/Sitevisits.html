@@ -233,7 +233,6 @@
     <table class="um-table">
       <thead>
         <tr>
-          <th>Date</th>
           <th>Type</th>
           <th>Finding</th>
           <th>Officer</th>
@@ -245,9 +244,12 @@
         </tr>
       </thead>
       <tbody>
+        {# newest visit first: a header per visit day (it has no time) #}
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
         {% for v in visits %}
+        {{ date_head(dh, v.visit_date, 8) }}
         <tr>
-          <td data-label="Date">{{ v.visit_date.strftime('%d %b %Y') }}</td>
           <td data-label="Type">{{ v.visit_type }}</td>
           <td data-label="Finding" class="{% if v.finding == 'Not suitable' %}sv-finding-bad{% endif %}">{{ v.finding }}</td>
           <td data-label="Officer">{{ v.officer.username if v.officer else '—' }}</td>

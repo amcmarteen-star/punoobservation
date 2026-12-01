@@ -423,7 +423,11 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
         </tr>
       </thead>
       <tbody>
+        {# newest first, so a header per day; the row shows the time #}
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
         {% for r in my_requests %}
+        {{ date_head(dh, r.date_submitted, 10) }}
         <tr>
           <td class="num-cell">{{ r.request_id }}</td>
           <td>
@@ -454,7 +458,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             <div class="review-note">{{ r.review_note }}</div>
             {% endif %}
           </td>
-          <td>{{ r.date_submitted|datetime_ph }}</td>
+          <td>{{ r.date_submitted|time_ph }}</td>
           <td>
             {% if r.date_reviewed %} {{ r.date_reviewed|datetime_ph }}
             {% else %}

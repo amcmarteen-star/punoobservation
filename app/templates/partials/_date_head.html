@@ -1,0 +1,20 @@
+{# A day header row in a newest-first table: Today / Yesterday / 28 Nov.
+   Call it at the top of each row; it writes a header only when the day
+   changes.
+
+     {% from 'partials/_date_head.html' import date_head %}
+     {% set dh = namespace(day=none) %}
+     {% for r in rows %}
+       {{ date_head(dh, r.submitted_at, 8) }}
+       <tr>...</tr>
+     {% endfor %}
+
+   Rows then show only the time ({{ r.submitted_at|time_ph }}).
+   static/js/date-heads.js hides a header when a search hides all its rows. #}
+{% macro date_head(ns, when, colspan) -%}
+{%- set label = when|day_label -%}
+{%- if label != ns.day -%}
+{%- set ns.day = label -%}
+<tr class="date-head"><th colspan="{{ colspan }}" scope="rowgroup">{{ label }}</th></tr>
+{%- endif -%}
+{%- endmacro %}

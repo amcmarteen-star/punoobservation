@@ -6715,3 +6715,61 @@ form button[type="submit"]:disabled {
     cursor: not-allowed;
     box-shadow: none;
 }
+
+/* ============================================================
+   DATE-GROUP HEADERS on newest-first lists (Today / Yesterday / 28 Nov)
+   The Review Requests month header, shared. Table rows come from
+   partials/_date_head.html; .date-head on a div heads a card list.
+   ============================================================ */
+tr.date-head > th,
+.date-head:not(tr) {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+    background: var(--surface-3);
+}
+
+tr.date-head > th {
+    padding: 0.45rem 0.9rem;
+    /* not pinned like a frozen first column: it spans the whole row */
+    position: static !important;
+    left: auto !important;
+    box-shadow: none !important;
+}
+
+.date-head:not(tr) {
+    margin: 0.75rem 0 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+}
+
+/* Phone card layouts turn rows into cards: the header stays a plain
+   label between them, never a card of its own. */
+@media (max-width: 860px) {
+    table tr.date-head {
+        display: block !important;
+        width: 100% !important;
+        margin: 0.75rem 0 0.4rem !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        height: auto !important;
+    }
+    table tr.date-head > th {
+        display: block !important;
+        width: 100% !important;
+        border-radius: 6px;
+    }
+    table tr.date-head > th::before { content: none !important; }
+}
+
+/* the bell dropdown's day headers sit flush in the list */
+.notif-dd-day.date-head {
+    margin: 0;
+    border-radius: 0;
+    padding: 0.35rem 1rem;
+}

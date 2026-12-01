@@ -39,7 +39,7 @@ from app.services.visit_assignment import (
     VISIT_TYPES, assign_officer, assignment_problem, close_site,
     email_assignment, officers_for,
 )
-from app.utils.timeutil import manila_now
+from app.utils.timeutil import group_by_day, manila_now
 from app.utils.security import password_problem
 from sqlalchemy.exc import IntegrityError
 from app.routes.dashboard import _load_barangay_geometry
@@ -980,12 +980,9 @@ def _request_groups(requests, status_filter):
     at_org = [r for r in requests if r.status in AT_ORGANIZATION]
     finished = sorted((r for r in requests if r.status in FINISHED),
                       key=lambda r: when(r) or datetime.min, reverse=True)
-    months = []
-    for r in finished:
-        label = when(r).strftime('%B %Y') if when(r) else 'No date'
-        if not months or months[-1]['label'] != label:
-            months.append({'label': label, 'rows': []})
-        months[-1]['rows'].append(r)
+    # the shared date-group headers, by decision day (timeutil.group_by_day)
+    months = [{'label': g['label'], 'rows': g['items']}
+              for g in group_by_day(finished, when)]
 
     show_all = not status_filter or status_filter == 'all'
     groups = []

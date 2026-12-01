@@ -355,7 +355,7 @@
     {% if grouped %}
         {% for group in grouped %}
         <div class="notif-day-group">
-            <p class="notif-day-heading">{{ group.label }}</p>
+            <p class="notif-day-heading date-head">{{ group.label }}</p>
             {% for n in group.notifications %}
                 {% set details_url = notification_url(n) %}
                 <div class="notif-row {% if not n.is_read %}unread{% endif %}"
@@ -385,7 +385,7 @@
                     <div class="notif-row-body">
                         <p>{{ n.message }}</p>
                         <span class="notif-row-time">
-                            {{ n.time_ago }}
+                            {{ n.created_at|time_ph }}
                             <span class="notif-row-state">· {{ 'Unread' if not n.is_read else 'Read' }}</span>
                         </span>
                     </div>

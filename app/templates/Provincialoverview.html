@@ -560,8 +560,12 @@
           </tr>
         </thead>
         <tbody>
+          {# newest decision first: a header per day, the row shows the time #}
+          {% from 'partials/_date_head.html' import date_head %}
+          {% set dh = namespace(day=none) %}
           {% for row in report_rows %}
           {% set r = row.report %}
+          {{ date_head(dh, r.date_reviewed, 9) }}
           <tr>
             <td>
               <div class="sites-name-cell">{{ row.site_name or '—' }}</div>
@@ -585,7 +589,7 @@
             <td data-label="Approved by">
               {{ r.reviewer.username if r.reviewer else 'unrecorded' }}
               <span class="po-sub">
-                {{ r.date_reviewed|datetime_ph('date not recorded') }}
+                {{ r.date_reviewed|time_ph('date not recorded') }}
               </span>
             </td>
             <td data-label="Boundary">
@@ -674,8 +678,10 @@
           </tr>
         </thead>
         <tbody>
+          {% set dq = namespace(day=none) %}
           {% for row in request_rows %}
           {% set q = row.request %}
+          {{ date_head(dq, q.date_reviewed, 8) }}
           <tr>
             <td>
               <div class="sites-name-cell">
@@ -699,7 +705,7 @@
             <td data-label="Approved by">
               {{ q.reviewer.username if q.reviewer else 'unrecorded' }}
               <span class="po-sub">
-                {{ q.date_reviewed|datetime_ph('date not recorded') }}
+                {{ q.date_reviewed|time_ph('date not recorded') }}
               </span>
             </td>
             <td data-label="">

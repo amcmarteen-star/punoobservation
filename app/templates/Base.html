@@ -1340,11 +1340,17 @@
           }</p>`;
           return;
         }
+        // Date-group headers (Today / Yesterday / 28 Nov), the same as every
+        // newest-first list; each item shows only its time.
+        let lastDay = null;
         list.innerHTML = shown
           .map((n) => {
+            const head = n.day && n.day !== lastDay
+              ? `<p class="date-head notif-dd-day">${escapeNotifHtml(n.day)}</p>` : "";
+            lastDay = n.day || lastDay;
             const cls = `notif-item ${n.is_read ? "" : "unread"}`;
             const url = notifUrl(n);
-            const times = notifTimes(n.created_at);
+            const times = { ago: "", stamp: n.time || notifTimes(n.created_at).stamp };
             const action =
               url && n.type === "New Request"
                 ? '<span class="notif-item-action">Review request</span>'
@@ -1362,11 +1368,11 @@
                 </div>`;
             // With somewhere to go, the whole row is the link; the read flag
             // goes as a beacon so it survives the page unloading.
-            return url
+            return head + (url
               ? `<a class="${cls}" href="${escapeNotifHtml(url)}" data-id="${n.id}"
                     onclick="notifOpen(${n.id})">${inner}</a>`
               : `<div class="${cls}" data-id="${n.id}" role="button" tabindex="0"
-                    onclick="markNotificationRead(${n.id}, this)">${inner}</div>`;
+                    onclick="markNotificationRead(${n.id}, this)">${inner}</div>`);
           })
           .join("");
       }
@@ -1596,6 +1602,7 @@
     <script src="{{ url_for('static', filename='js/table-freeze.js', v=asset_v) }}"></script>
     <!-- drop zones on file fields, and the progress card for uploads -->
     <script src="{{ url_for('static', filename='js/upload.js', v=asset_v) }}"></script>
+    <script src="{{ url_for('static', filename='js/date-heads.js', v=asset_v) }}"></script>
     <!-- photo preview cards on photo fields (data-photo-preview) -->
     {% include 'partials/_photo_preview.html' %}
 

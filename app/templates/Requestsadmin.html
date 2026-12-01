@@ -368,7 +368,7 @@ active_page = 'review_requests' %} {% block extra_head %}
         {% for m in g.months %}
         <tbody>
           {% if m.label %}
-          <tr class="req-month"><th colspan="8" scope="rowgroup">{{ m.label }}</th></tr>
+          <tr class="req-month date-head"><th colspan="8" scope="rowgroup">{{ m.label }}</th></tr>
           {% endif %}
           {% for r in m.rows %}
         {# The list stays one line per request. Everything long -- the full

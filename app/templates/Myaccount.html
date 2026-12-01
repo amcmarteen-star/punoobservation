@@ -615,10 +615,14 @@
       <tbody>
         {# The dash is a real character here. Inside {{ }} an HTML entity
            like &mdash; is escaped and shows up as literal text. #}
+        {# newest first, so a header per day; the row shows the time #}
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
         {% for entry in recent_activity %}
+        {{ date_head(dh, entry.created_at, 3) }}
         <tr>
           <td class="acct-when" data-label="When">
-            {{ entry.created_at.strftime('%d %b %Y, %I:%M %p') if entry.created_at else '—' }}
+            {{ entry.created_at|time_ph if entry.created_at else '—' }}
           </td>
           <td data-label="Action">
             <span class="acct-action">

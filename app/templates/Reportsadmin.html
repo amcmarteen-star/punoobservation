@@ -78,7 +78,11 @@
         </tr>
       </thead>
       <tbody>
+        {# newest first, so a header per day; the row shows the time #}
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
         {% for r in reports %}
+        {{ date_head(dh, r.submitted_at, 11) }}
         {% set flagged = r.photos | selectattr('flags') | list | length %}
         <tr data-search="{{ ((r.officer.username if r.officer else '') ~ ' ' ~ (r.site.site_name if r.site else '') ~ ' ' ~ (r.site.location.barangay if r.site and r.site.location else '') ~ ' ' ~ (r.site.location.municipality if r.site and r.site.location else '') ~ ' ' ~ r.approval_status)|lower|e }}">
           <td class="num-cell col-opt">{{ r.report_id }}</td>
@@ -105,7 +109,7 @@
           <td class="col-opt">
             {{ r.monitoring_date.strftime('%Y-%m-%d') }}
             {# the visit date has no time; this is when the report arrived #}
-            <div class="text-secondary small">Sent {{ r.submitted_at|datetime_ph }}</div>
+            <div class="text-secondary small">Sent {{ r.submitted_at|time_ph }}</div>
           </td>
           <td class="num-cell col-opt">{{ r.plots_recorded or '—' }}</td>
           <td class="num-cell sites-fw-semibold {% if r.survival_rate is none %}text-secondary{% elif r.survival_rate >= 85 %}text-success{% else %}text-danger{% endif %}"

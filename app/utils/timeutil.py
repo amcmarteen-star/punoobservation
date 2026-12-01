@@ -54,3 +54,60 @@ def format_date(dt, empty=""):
     if isinstance(dt, datetime):
         dt = _as_manila(dt)
     return dt.strftime(DATE_FORMAT)
+
+
+# ----------------------------------------------------------------------
+# date-group headers for newest-first lists
+# ----------------------------------------------------------------------
+# A list sorted newest first gets a header row per day, and its rows show
+# only the time:
+#
+#     TODAY            10:19 PM  ...
+#     YESTERDAY         9:02 AM  ...
+#     28 NOV            ...
+#     28 NOV 2025      (the year only when it is not this year)
+#
+# day_label and time_ph are Jinja filters; partials/_date_head.html holds
+# the header row macro, and static/js/date-heads.js hides a header whose
+# rows a search or filter has hidden. Style: .date-head in style.css.
+
+TIME_FORMAT = "%I:%M %p"                 # 10:19 PM
+
+
+def day_label(dt, today=None, empty="No date"):
+    """'Today', 'Yesterday', '28 Nov', or '28 Nov 2025' in another year.
+    Works for datetimes and plain dates, in Manila time."""
+    if dt is None:
+        return empty
+    if isinstance(dt, datetime):
+        d = _as_manila(dt).date()
+    else:
+        d = dt
+    today = today or manila_now().date()
+    if d == today:
+        return "Today"
+    if (today - d).days == 1:
+        return "Yesterday"
+    label = f"{d.day} {d.strftime('%b')}"
+    return label if d.year == today.year else f"{label} {d.year}"
+
+
+def format_time(dt, empty=""):
+    """'10:19 PM' (leading zero dropped). The date is in the header."""
+    if dt is None:
+        return empty
+    if not isinstance(dt, datetime):
+        return ""
+    return _as_manila(dt).strftime(TIME_FORMAT).lstrip("0")
+
+
+def group_by_day(items, when, today=None):
+    """[{'label': 'Today', 'items': [...]}, ...] for items already in
+    newest-first order. when(item) gives its datetime (or date)."""
+    groups = []
+    for item in items:
+        label = day_label(when(item), today=today)
+        if not groups or groups[-1]['label'] != label:
+            groups.append({'label': label, 'items': []})
+        groups[-1]['items'].append(item)
+    return groups

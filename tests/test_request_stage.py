@@ -540,8 +540,9 @@ def run_groups(cenro):
                   is not None)
 
     fin = allp[allp.find('data-group="finished"'):]
-    check('17 finished group has month headers',
-          want['finished'] == 0 or 'class="req-month"' in fin)
+    # day headers since the shared date-group helper (Today / Yesterday / 28 Nov)
+    check('17 finished group has date headers',
+          want['finished'] == 0 or 'date-head' in fin)
     check('17 finished rows say "View", never "Review"',
           not re.search(r'class="req-open"\s*>Review', fin)
           and (want['finished'] == 0

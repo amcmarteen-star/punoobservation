@@ -195,7 +195,11 @@
         {# Each cell carries its own data-label, which the phone card layout
            shows in front of the value. The label lives on the cell itself,
            so it can never end up on the wrong value. #}
+        {# newest first, so a header per day; the row shows the time #}
+        {% from 'partials/_date_head.html' import date_head %}
+        {% set dh = namespace(day=none) %}
         {% for r in my_reports %}
+        {{ date_head(dh, r.submitted_at, 10) }}
         <tr>
           <td class="num-cell" data-label="Report #">{{ r.report_id }}</td>
           <td class="mr-site" data-label="Site">
@@ -230,7 +234,7 @@
             </div>
             {% endif %}
           </td>
-          <td data-label="Submitted">{{ r.submitted_at|datetime_ph }}</td>
+          <td data-label="Submitted">{{ r.submitted_at|time_ph }}</td>
           <td class="mr-action" data-label="View">
             <a href="{{ url_for('dashboard.my_report_detail', report_id=r.report_id) }}"
                class="um-btn-row">

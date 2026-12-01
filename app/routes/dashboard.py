@@ -47,7 +47,7 @@ from app.services.request_site import (
     PLANTING_TYPES, proposed_area_for_site, request_view, site_position,
     geometry_bbox, approximate_position,
 )
-from app.utils.timeutil import manila_now, format_datetime
+from app.utils.timeutil import day_label, format_time, manila_now, format_datetime
 from app.utils.security import (
     password_problem, upload_problem,
 )
@@ -482,13 +482,7 @@ def notifications_page():
     for n in notifications:
         n.time_ago = time_ago(n.created_at)          # attached for the template
 
-        d = n.created_at.date() if n.created_at else today
-        if d == today:
-            label = "Today"
-        elif (today - d).days == 1:
-            label = "Yesterday"
-        else:
-            label = d.strftime('%d %B %Y')
+        label = day_label(n.created_at)      # the shared date-group header
 
         if current is None or current["label"] != label:
             current = {"label": label, "notifications": []}
@@ -549,6 +543,9 @@ def api_notifications():
                     n.created_at.strftime('%b %d, %I:%M %p')
                     if n.created_at else ""
                 ),
+                # the shared date-group header, and the time under it
+                "day": day_label(n.created_at),
+                "time": format_time(n.created_at),
             }
             for n in recent
         ]

@@ -28,6 +28,12 @@ def create_app():
     from app.utils.timeutil import format_datetime, format_date
     app.jinja_env.filters['datetime_ph'] = format_datetime
     app.jinja_env.filters['date_ph'] = format_date
+    # Date-group headers on newest-first lists (see timeutil.py):
+    #   {{ value|day_label }} -> Today / Yesterday / 28 Nov / 28 Nov 2025
+    #   {{ value|time_ph }}   -> 10:19 PM
+    from app.utils.timeutil import day_label, format_time
+    app.jinja_env.filters['day_label'] = day_label
+    app.jinja_env.filters['time_ph'] = format_time
 
     # A report's survival rate: {{ r.survival_rate|survival }} -> 87.5%,
     # or "Unknown" when the site has no planted figure.
