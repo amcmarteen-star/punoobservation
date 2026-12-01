@@ -1174,11 +1174,12 @@
       // ("danny requested ..."), so that type gets a person avatar --
       // their initial, same as a user with no uploaded profile photo would
       // show elsewhere in the app -- instead of a generic type icon.
-      function notifIconHtml(type, message) {
-        if (type === "New Request") {
-          const name = (message || "").trim().split(" ")[0];
-          const initial = name ? name.charAt(0).toUpperCase() : "?";
-          return `<span class="notif-icon avatar">${initial}</span>`;
+      // The server picks the icon (notification_links.NOTIF_ICONS): one per
+      // type, and the checkmark only for approvals. The table below is the
+      // fallback for a notice sent without one.
+      function notifIconHtml(type, message, n) {
+        if (n && n.icon_svg) {
+          return `<span class="notif-icon ${escapeNotifHtml(n.icon_cls || "")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${n.icon_svg}</svg></span>`;
         }
         const icon = NOTIF_ICONS[type] || {
           cls: "",
@@ -1211,14 +1212,13 @@
         })[c]);
       }
 
-      // "New Request" messages start with the requester's username, so the
-      // name is set in bold, the way the actor leads each line in a feed.
+      // A request notice leads with "Request #64 from user_prime", set in
+      // bold, the way the actor leads each line in a feed.
       function notifMessageHtml(n) {
         const msg = escapeNotifHtml(n.message);
-        if (n.type !== "New Request") return msg;
-        const space = msg.indexOf(" ");
-        if (space < 1) return msg;
-        return `<strong>${msg.slice(0, space)}</strong>${msg.slice(space)}`;
+        const colon = msg.indexOf(":");
+        if (!/^Request #\d+ from /.test(msg) || colon < 1) return msg;
+        return `<strong>${msg.slice(0, colon)}</strong>${msg.slice(colon)}`;
       }
 
       const NOTIF_FILTERS = {
@@ -1342,21 +1342,26 @@
         }
         // Date-group headers (Today / Yesterday / 28 Nov), the same as every
         // newest-first list; each item shows only its time.
-        let lastDay = null;
+        let lastDay = null, lastSection = null;
         list.innerHTML = shown
           .map((n) => {
+            // unread come first, then read: the day header starts again
+            // where the read ones begin, so the two never run together
+            const section = n.is_read ? "read" : "unread";
+            if (section !== lastSection) { lastSection = section; lastDay = null; }
             const head = n.day && n.day !== lastDay
               ? `<p class="date-head notif-dd-day">${escapeNotifHtml(n.day)}</p>` : "";
             lastDay = n.day || lastDay;
             const cls = `notif-item ${n.is_read ? "" : "unread"}`;
             const url = notifUrl(n);
             const times = { ago: "", stamp: n.time || notifTimes(n.created_at).stamp };
+            const isNew = /^Request #\d+ from /.test(n.message || "") && n.request_id;
             const action =
-              url && n.type === "New Request"
-                ? '<span class="notif-item-action">Review request</span>'
+              url && isNew
+                ? `<span class="notif-item-action">Review request #${n.request_id}</span>`
                 : "";
             const inner = `
-                ${notifIconHtml(n.type, n.message)}
+                ${notifIconHtml(n.type, n.message, n)}
                 <div class="notif-body">
                     <div class="notif-item-top">
                         <p class="notif-message">${notifMessageHtml(n)}</p>

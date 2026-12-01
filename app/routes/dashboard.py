@@ -13,7 +13,7 @@ from app.utils.tour import TOUR_VERSION
 from app.services.request_stage import (
     ORG_PENDING, SUBMITTED, AT_ORGANIZATION, CENRO_ACTIONABLE,
     apply_resubmit, initial_status, notify_cenro, notify_org_leaders,
-    org_has_active_leader, resubmit_problem,
+    org_has_active_leader, request_notice, resubmit_problem,
 )
 from app.models import Organization
 from app.services.request_timeline import (
@@ -24,7 +24,7 @@ from app.services.dashboard_data import (
 )
 from app.services.cenro_dashboard import build_context, waiting_counts
 from app.utils.simulated import simulated_municipalities
-from app.services.notification_links import notification_url
+from app.services.notification_links import notification_icon, notification_url
 from sqlalchemy import func
 from collections import defaultdict
 import math
@@ -512,16 +512,20 @@ def notifications_page():
 @dashboard_bp.route('/api/notifications')
 @login_required
 def api_notifications():
-    """Used by the topbar bell dropdown. Returns latest 8 + unread count."""
+    """Used by the topbar bell dropdown: unread first (newest first), then
+    the most recent read ones, 8 at most, and the unread count. The full
+    history stays on the notifications page."""
     user_id = session.get('user_id')
+    LIMIT = 8
 
-    recent = (
-        Notification.query
-        .filter_by(user_id=user_id)
-        .order_by(Notification.created_at.desc())
-        .limit(8)
-        .all()
-    )
+    def newest(read):
+        return (Notification.query
+                .filter_by(user_id=user_id, is_read=read)
+                .order_by(Notification.created_at.desc(),
+                          Notification.notification_id.desc()))
+    unread = newest(False).limit(LIMIT).all()
+    recent = unread + (newest(True).limit(LIMIT - len(unread)).all()
+                       if len(unread) < LIMIT else [])
     unread_count = Notification.query.filter_by(
         user_id=user_id, is_read=False
     ).count()
@@ -545,6 +549,9 @@ def api_notifications():
                 ),
                 # the shared date-group header, and the time under it
                 "day": day_label(n.created_at),
+                # one icon table (notification_links.NOTIF_ICONS)
+                "icon_cls": notification_icon(n)[0],
+                "icon_svg": notification_icon(n)[1],
                 "time": format_time(n.created_at),
             }
             for n in recent
@@ -1684,22 +1691,19 @@ def requests_page():
         if new_request.status == SUBMITTED or not org_has_active_leader(org):
             notify_cenro(
                 new_request,
-                f"{session.get('username')} requested {what} for "
-                f"{barangay}, {municipality}.")
+                request_notice(new_request, session.get('username')) + ".")
         if new_request.status == ORG_PENDING:
             notify_org_leaders(
                 org,
-                f"{session.get('username')} sent a site request for "
-                f"{barangay}, {municipality}. Review it under My "
-                "Organization.",
+                request_notice(new_request, session.get('username')) + ".",
                 request_id=new_request.request_id)
         elif org is not None:
             # a leader's request goes straight to the CENRO; the other
             # leaders still hear about it
             from app.services.notify import active_leader_ids, notify
             notify(active_leader_ids(org.organization_id),
-                   f"{session.get('username')} (leader) sent a site request "
-                   f"for {barangay}, {municipality} to the CENRO.",
+                   request_notice(new_request, session.get('username'))
+                   + ". Sent by a leader straight to the CENRO.",
                    'Request Update', actor_id=member.user_id,
                    request_id=new_request.request_id)
 
@@ -1933,8 +1937,8 @@ def resubmit_request(request_id):
              if req.location else "an unknown location")
     notify_org_leaders(
         org,
-        f"{member.username} sent back the request for {where} with "
-        f"{saved} document(s). Review it under My Organization.",
+        request_notice(req, member.username)
+        + f". Sent back with {saved} document(s).",
         request_id=req.request_id)
     log_action('resubmit_request', 'request', req.request_id,
                f"Resubmitted to "

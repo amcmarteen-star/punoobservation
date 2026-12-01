@@ -6773,3 +6773,23 @@ tr.date-head > th {
     border-radius: 0;
     padding: 0.35rem 1rem;
 }
+
+/* Notifications: a read one is dimmed and has no dot (the dot already
+   shows for unread only); unread stay at full strength. */
+.notif-item:not(.unread) .notif-icon,
+.notif-item:not(.unread) .notif-body,
+.notif-row:not(.unread) .notif-icon,
+.notif-row:not(.unread) .notif-row-body {
+    opacity: 0.6;
+}
+
+.notif-item:not(.unread) .notif-dot,
+.notif-row:not(.unread) .notif-dot {
+    display: none;
+}
+
+/* one colour per icon type; green only for approvals */
+.notif-icon.type-approved { background: var(--ok-bg); color: var(--ok-text); }
+.notif-icon.type-request { background: var(--info-bg); color: var(--info-strong); }
+.notif-icon.type-visit { background: var(--warn-bg); color: var(--warn-strong); }
+.notif-icon.type-membership { background: var(--surface-3); color: var(--text-body); }

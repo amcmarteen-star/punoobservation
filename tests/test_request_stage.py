@@ -173,15 +173,15 @@ def run(app):
     # ------------------------------------------------------------------
     # 1. a member's request waits for the organization; CENRO is not told
     # ------------------------------------------------------------------
-    cenro_before = notes_to(cenro_uid, 'requested')
+    cenro_before = notes_to(cenro_uid, 'Request #')
     send(mem)
     r1 = latest_request(member).request_id
     check('1 member sends: Pending Org Approval',
           status_of(r1) == 'Pending Org Approval')
     check('1 CENRO is not told yet',
-          notes_to(cenro_uid, 'requested') == cenro_before)
+          notes_to(cenro_uid, 'Request #') == cenro_before)
     check('1 the leader is told',
-          notes_to(leader, 'sent a site request') >= 1)
+          notes_to(leader, 'Request #') >= 1)
 
     # ------------------------------------------------------------------
     # 2. the CENRO can read it but not act on it (read-only)
@@ -254,7 +254,7 @@ def run(app):
     check('6 resubmit adds documents only, the old ones stay',
           len(row(r1).attachments) == docs_before + 1)
     check('6 leader is told it came back',
-          notes_to(leader, 'sent back the request') >= 1)
+          notes_to(leader, 'Sent back with') >= 1)
     check('6 resubmit is logged',
           audit('resubmit_request', 'syn_member') >= 1)
 
@@ -321,7 +321,7 @@ def run(app):
     r10 = latest_request(leader).request_id
     check("10 a leader's request starts at the CENRO: Submitted",
           status_of(r10) == 'Submitted')
-    check('10 the CENRO is told', notes_to(cenro_uid, 'requested') >= 1)
+    check('10 the CENRO is told', notes_to(cenro_uid, 'Request #') >= 1)
 
     # ------------------------------------------------------------------
     # 11. cancel: Returned and Pending Org allowed; Approved refused
@@ -351,7 +351,7 @@ def run(app):
     check('12 member of an org with no leader: Pending Org Approval',
           status_of(r13) == 'Pending Org Approval')
     check('12 the CENRO is told when no leader can act',
-          notes_to(cenro_uid, 'requested') >= 2)
+          notes_to(cenro_uid, f'Request #{r13} from') >= 1)
     cenro.post(f'/requests/{r13}/org-action', data={'action': 'forward'})
     check('12 CENRO forwards when the org has no active leader',
           status_of(r13) == 'Submitted')

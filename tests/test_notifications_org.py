@@ -144,9 +144,9 @@ def run(app, s):
     check('4 a leader\'s request goes to the CENRO',
           own is not None and own.status == 'Submitted')
     check('4 the other leader is told',
-          any('(leader) sent a site request' in m for m in new_since(before, lead2)))
+          any('Sent by a leader straight to the CENRO' in m for m in new_since(before, lead2)))
     check('4 the leader who sent it gets no self-notice',
-          not any('(leader) sent' in m for m in new_since(before, lead1)))
+          not any('Sent by a leader' in m for m in new_since(before, lead1)))
 
     # --- 2. CENRO decisions reach the leaders ---------------------------------
     before = mark(lead1, lead2)

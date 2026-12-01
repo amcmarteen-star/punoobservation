@@ -54,6 +54,15 @@ ORG_ACTIONS = {
 ORG_ACTION_NOTE_REQUIRED = ('return', 'reject')
 
 
+def request_notice(req, who):
+    """The start of every notice about one request:
+    "Request #64 from user_prime: Alibeng, Sison". It links to the request
+    (the notice carries request_id)."""
+    where = (f"{req.location.barangay}, {req.location.municipality}"
+             if req.location else "an unknown location")
+    return f"Request #{req.request_id} from {who}: {where}"
+
+
 def notify_cenro(req, message):
     """Tell the CENRO that reviews this request's barangay. Only the
     reviewing office is told: PENRO and superadmins cannot act on it."""

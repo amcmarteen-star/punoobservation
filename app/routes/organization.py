@@ -17,7 +17,7 @@ from app.models import Notification, Organization, Request, User
 from app.services.notify import active_leader_ids, notify
 from app.services.request_stage import (
     AT_ORGANIZATION, ORG_PENDING, SUBMITTED, WITHDRAWN, apply_org_action,
-    notify_cenro,
+    notify_cenro, request_notice,
     org_action_problem,
 )
 from app.utils.timeutil import manila_now
@@ -481,9 +481,9 @@ def org_request_action(request_id):
              if req.location else "an unknown location")
 
     if action == 'forward':
-        notify_cenro(req,
-                     f"{org.organization_name} forwarded a site request for "
-                     f"{where} to the CENRO for review.")
+        requester = req.requester.username if req.requester else "a member"
+        notify_cenro(req, request_notice(req, requester)
+                     + f". Forwarded by {org.organization_name}.")
         told = f"Your organization forwarded your request for {where} to the CENRO."
         flash_text = "Forwarded to the CENRO."
     elif action == 'return':

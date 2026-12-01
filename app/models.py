@@ -2,6 +2,7 @@
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
 from app.extensions import db
+from sqlalchemy.orm import validates
 from datetime import datetime
 from zoneinfo import ZoneInfo
 # Timestamps are stored as naive Manila time; see app/utils/timeutil.py
@@ -758,6 +759,14 @@ class Notification(db.Model):
     request_id = db.Column(db.Integer, db.ForeignKey('request.request_id'), nullable=True)
     notification_type = db.Column(db.String(100), nullable=False)
     message = db.Column(db.Text, nullable=False)
+
+    @validates('message')
+    def _one_period(self, key, value):
+        """A name that ends in a period ("Inc.") at the end of a sentence
+        made "Inc..". One period is kept; a real ellipsis ("...") stays."""
+        import re
+        return re.sub(r'(?<!\.)\.\.(?!\.)', '.', value) if value else value
+
     is_read = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(
         db.DateTime,

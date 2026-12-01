@@ -67,3 +67,58 @@ def notification_url(n):
             return url_for('admin.review_requests')
         return url_for('dashboard.requests_page')
     return None
+
+
+# ----------------------------------------------------------------------
+# an icon per notice
+# ----------------------------------------------------------------------
+# One table for the bell dropdown (via /api/notifications) and the
+# notifications page, so a notice looks the same in both. The checkmark is
+# kept for approvals only; any other request news gets the request icon.
+
+import re
+
+_APPROVED = re.compile(r"\b(is now approved|was approved|approved)\b", re.I)
+_NOT_APPROVED = re.compile(r"\bnot approved\b", re.I)
+
+NOTIF_ICONS = {
+    # key: (css class, svg inner)
+    'approved': ('type-approved', '<path d="M20 6 9 17l-5-5"/>'),
+    'request': ('type-request',
+                '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+                '<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="M9 15h6"/>'),
+    'update': ('type-update',
+               '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'
+               '<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
+    'report': ('type-report',
+               '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/>'
+               '<path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'),
+    'visit': ('type-visit',
+              '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>'
+              '<circle cx="12" cy="10" r="3"/>'),
+    'membership': ('type-membership',
+                   '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
+                   '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    'general': ('',
+                '<path d="M10.268 21a2 2 0 0 0 3.464 0"/>'
+                '<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>'),
+}
+
+
+def notification_icon_key(n):
+    """Which icon a notice gets. Approvals (of any type) get the check."""
+    msg = n.message or ''
+    if _APPROVED.search(msg) and not _NOT_APPROVED.search(msg):
+        return 'approved'
+    return {
+        'New Request': 'request',
+        'Request Update': 'update',
+        'Report': 'report',
+        'Site Visit': 'visit',
+        'Membership': 'membership',
+    }.get(n.notification_type, 'general')
+
+
+def notification_icon(n):
+    """(css class, svg inner markup) for a notice."""
+    return NOTIF_ICONS[notification_icon_key(n)]
