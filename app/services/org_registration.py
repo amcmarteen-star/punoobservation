@@ -104,6 +104,18 @@ def name_key(name):
     return ''.join(_words(name))
 
 
+def recorded_organization(name):
+    """The organization already recorded under another spelling of this
+    name, or None. One with a leader comes first, then the oldest."""
+    key = name_key(name)
+    if not key:
+        return None
+    same = [o for o in Organization.query.order_by(
+                Organization.organization_id).all()
+            if name_key(o.organization_name) == key]
+    return min(same, key=lambda o: not has_active_leader(o), default=None)
+
+
 def match_reason(name, other):
     """Why two names look like one organization, or None."""
     if not name_key(name) or not name_key(other):

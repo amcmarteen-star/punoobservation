@@ -67,6 +67,16 @@ Baseline coverage per species:
   (`reforestation_record.tree_id`, `species_category.species_id`).
   On 2026-11-28 none of them had references. Re-check before deleting.
 
+## Organizations recorded twice
+
+- The contract files spelled 9 organizations in two ways ("X, Inc." and
+  "X,Inc."), which made 18 rows. `python -m scripts.tools.merge_organizations`
+  merges the 9 pairs (12 sites move); it is a dry run until `--apply`. Run it
+  once on every database that had the import. The audit log
+  (`merge_organization`) keeps each old name, old ID and the moved sites.
+- The import now reuses an organization whose name differs only in
+  punctuation, spacing, capitals or "Inc.", so it makes no new pairs.
+
 ## Barangay names: map files vs database
 
 - No PostGIS (dropped on purpose). Barangay outlines are the GeoJSON

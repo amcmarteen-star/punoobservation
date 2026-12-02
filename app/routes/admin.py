@@ -6,6 +6,7 @@ from app.utils.decorators import admin_required, superadmin_required
 from app.utils.audit import log_action
 from app.services.request_stage import AT_ORGANIZATION, cenro_problem
 from app.services.notify import active_leader_ids, notify
+from app.services.org_registration import recorded_organization
 from app.services.request_timeline import build_timeline
 import pandas as pd
 from datetime import datetime as dt
@@ -318,6 +319,11 @@ def _get_or_create_organization(name, cenro=None):
     org = Organization.query.filter(
         db.func.lower(Organization.organization_name) == name.lower()
     ).first()
+
+    # The contract files spell one organization in several ways ("X, Inc."
+    # and "X,Inc."). Another spelling is the same organization.
+    if org is None:
+        org = recorded_organization(name)
 
     if org:
         return org
