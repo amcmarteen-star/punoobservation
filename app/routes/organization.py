@@ -15,6 +15,9 @@ from flask import (
 from app.extensions import db
 from app.models import Notification, Organization, Request, User
 from app.services.notify import active_leader_ids, notify
+from app.services.org_registration import (
+    match_reason, open_registration, pending_for,
+)
 from app.services.request_stage import (
     AT_ORGANIZATION, ORG_PENDING, SUBMITTED, WITHDRAWN, apply_org_action,
     notify_cenro, request_notice,
@@ -33,6 +36,9 @@ from app.utils.organization import (
 
 org_bp = Blueprint('organization', __name__)
 
+OPEN_APPLICATION = ("You have an open application to register an "
+                    "organization. Withdraw it first, then open this link "
+                    "again.")
 INVALID_LINK = "This link no longer works. Ask your leader for the new one."
 
 
@@ -100,10 +106,15 @@ def join_page(token):
 
     user = _current_user()
     blocked = None
+    application = None
     if user.organization_id:
         blocked = "Leave your current organization in My Account first, then open this link again."
+    else:
+        application = open_registration(user)
+        if application:
+            blocked = OPEN_APPLICATION
     return render_template('Orgjoin.html', org=org, invalid=None,
-                           blocked=blocked)
+                           blocked=blocked, application=application)
 
 
 @org_bp.route('/join/<token>/request', methods=['POST'])
@@ -119,6 +130,12 @@ def join_request(token):
         flash("Leave your current organization in My Account first, then "
               "open the invite link again.", "danger")
         return redirect(url_for('dashboard.index'))
+
+    reg = open_registration(user)
+    if reg:
+        flash(OPEN_APPLICATION, "danger")
+        return redirect(url_for('registration.detail',
+                                registration_id=reg.registration_id))
 
     user.organization_id = org.organization_id
     user.org_role = 'member'
@@ -636,4 +653,8 @@ def organizations_list():
                 User.email_verified.is_(True)).count(),
         })
     return render_template('Orglist.html', active_page='orgs', rows=rows,
-                           provincial=is_provincial(user))
+                           provincial=is_provincial(user),
+                           # only the CENRO verifies applications
+                           applications=(None if is_provincial(user)
+                                         else pending_for(user.cenro)),
+                           match_reason=match_reason)

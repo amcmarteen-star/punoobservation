@@ -1,0 +1,147 @@
+{% extends "Base.html" %}
+{% block title %}Organization application - PuNoObservation{% endblock %}
+
+{% block extra_head %}
+<style>
+  .og-body { padding: 1.25rem; }
+  .og-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 0; }
+  .og-fields dt { font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
+  .og-fields dd { margin: 0.15rem 0 0; color: var(--text-heading); overflow-wrap: anywhere; }
+  .og-claim { margin-bottom: 1rem; padding: 1rem 1.25rem; border: 2px solid var(--brand-text); border-radius: 12px; background: var(--ok-bg); overflow-wrap: anywhere; }
+  .og-claim h3 { margin: 0 0 0.3rem; font-size: 1.05rem; color: var(--text-heading); }
+  .og-claim p { margin: 0.2rem 0 0; color: var(--text-body); }
+  .og-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-start; }
+  .og-actions form { margin: 0; }
+  .og-actions a { text-decoration: none; }
+  .og-actions summary { list-style: none; }
+  .og-actions summary::-webkit-details-marker { display: none; }
+  .og-actions details[open] { flex-basis: 100%; }
+  .og-actions details form { display: grid; gap: 0.5rem; max-width: 36rem; margin-top: 0.6rem; justify-items: start; }
+  .og-actions .um-field { width: 100%; margin: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set claimed = reg.claimed_organization %}
+{% set review_url = url_for('registration.review', registration_id=reg.registration_id) %}
+<div class="um-header">
+  <div>
+    <div class="um-title-row"><h2>{{ reg.organization_name }}</h2></div>
+    <p class="um-subtitle">
+      <strong>{{ reg.status|registration_label }}</strong> &middot;
+      sent {{ reg.submitted_at|datetime_ph }}{% if reg.resubmitted_at %}, sent again {{ reg.resubmitted_at|datetime_ph }}{% endif %}
+    </p>
+  </div>
+</div>
+
+{% if reg.review_note %}
+<div class="um-alert um-alert-{{ 'success' if reg.status == 'Approved' else 'warning' }}" role="note">
+  <span class="um-alert-text"><strong>Note from the CENRO:</strong> {{ reg.review_note }}</span>
+</div>
+{% endif %}
+
+{% if claimed %}
+<section class="og-claim">
+  <h3>Claims existing organization: {{ claimed.organization_name }}</h3>
+  <p><strong>Why it matches:</strong> {{ claim_reason }}. The applicant says it is theirs.</p>
+  {% if is_reviewer and reg.status == 'Pending' %}
+  <p>If you approve, {{ reg.applicant.username }} becomes the leader of this existing organization. No new one is made.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if similar %}
+<div class="um-alert um-alert-warning" role="note">
+  <span class="um-alert-text">
+    <strong>{{ 'Other similar organizations:' if claimed else 'Similar organizations are recorded. The applicant says this one is different:' }}</strong>
+    {% for m in similar %}{{ m.org.organization_name }} ({{ m.reason }}; {{ 'has a leader' if m.has_leader else 'no leader' }}){{ '; ' if not loop.last }}{% endfor %}
+  </span>
+</div>
+{% endif %}
+{% if rivals %}
+<div class="um-alert um-alert-warning" role="note">
+  <span class="um-alert-text"><strong>Other open applications look like the same organization:</strong>
+    {% for r in rivals %}{{ r.organization_name }}, from {{ r.applicant.username }} (CENRO {{ r.cenro }}){{ '; ' if not loop.last }}{% endfor %}
+  </span>
+</div>
+{% endif %}
+
+<div class="um-panel">
+  <div class="um-panel-head"><h3>Application</h3></div>
+  <div class="og-body">
+    <dl class="og-fields">
+      <div><dt>Type</dt><dd>{{ reg.organization_type }}</dd></div>
+      <div><dt>Municipality</dt><dd>{{ reg.municipality }} (CENRO {{ reg.cenro }})</dd></div>
+      <div><dt>Applicant</dt><dd>{{ reg.applicant.username }}</dd></div>
+      <div><dt>Contact person</dt><dd>{{ reg.contact_name }}</dd></div>
+      <div><dt>Mobile number</dt><dd>{{ reg.contact_number }}</dd></div>
+      <div><dt>Email</dt><dd>{{ reg.contact_email or 'Not given' }}</dd></div>
+      <div><dt>Proof of registration</dt><dd>{{ reg|proof_label }}</dd></div>
+      <div><dt>Files</dt><dd>
+        {% for d in reg.documents %}<a href="{{ url_for('registration.document', document_id=d.document_id) }}" target="_blank" rel="noopener">{{ d.original_name or 'Document' }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}
+      </dd></div>
+    </dl>
+  </div>
+</div>
+
+{% if is_reviewer and reg.status == 'Pending' %}
+<div class="um-panel">
+  <div class="um-panel-head"><h3>Your decision</h3></div>
+  <div class="og-body">
+    {% if problem %}<p><strong>This cannot be approved now.</strong> {{ problem }}</p>{% endif %}
+    <div class="og-actions">
+      {% if not problem %}
+      <form method="POST" action="{{ review_url }}"
+            onsubmit="return confirm({{ ('Approve? ' ~ reg.applicant.username ~ ' becomes the leader of ' ~ (claimed.organization_name if claimed else reg.organization_name))|tojson|forceescape }});">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="approve">
+        <button type="submit" class="um-btn-confirm">Approve</button>
+      </form>
+      {% endif %}
+      <details name="og-decision">
+        <summary class="um-btn-cancel">Return for changes</summary>
+        <form method="POST" action="{{ review_url }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="return">
+          <div class="um-field"><label for="og-return">What should the applicant change?</label>
+            <textarea id="og-return" name="note" rows="3" required></textarea></div>
+          <button type="submit" class="um-btn-confirm">Send back</button>
+        </form>
+      </details>
+      <details name="og-decision">
+        <summary class="um-btn-cancel">Reject</summary>
+        <form method="POST" action="{{ review_url }}"
+              onsubmit="return confirm('Reject this application? This cannot be undone.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="reject">
+          <div class="um-field"><label for="og-reject">Reason for rejecting (the applicant sees it)</label>
+            <textarea id="og-reject" name="note" rows="3" required></textarea></div>
+          <button type="submit" class="um-btn-confirm-danger">Reject application</button>
+        </form>
+      </details>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="og-actions">
+  {% if is_applicant %}
+    {% if reg.status == 'Returned' %}
+    <a class="um-btn-confirm" href="{{ url_for('registration.edit', registration_id=reg.registration_id) }}">Change and send again</a>
+    {% endif %}
+    {% if reg.status in ('Pending', 'Returned') %}
+    <form method="POST" action="{{ url_for('registration.withdraw', registration_id=reg.registration_id) }}"
+          onsubmit="return confirm('Withdraw this application?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="um-btn-cancel">Withdraw application</button>
+    </form>
+    {% elif reg.status == 'Approved' and my_org and my_org.organization_id == reg.organization_id and org_role == 'leader' %}
+    <a class="um-btn-confirm" href="{{ url_for('organization.members_page') }}">Open My Organization</a>
+    {% elif reg.status in ('Rejected', 'Withdrawn') and not my_org %}
+    <a class="um-btn-confirm" href="{{ url_for('registration.register') }}">Register again</a>
+    {% endif %}
+  {% elif is_reviewer %}
+    <a class="um-btn-cancel" href="{{ url_for('organization.organizations_list') }}">Back to Organizations</a>
+  {% endif %}
+</div>
+{% endblock %}

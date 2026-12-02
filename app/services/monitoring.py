@@ -761,6 +761,7 @@ def save_photo(file_storage, static_folder, report_id, index):
     return f"{UPLOAD_SUBDIR}/{name}".replace("\\", "/")
 
 REQUEST_SUBDIR = os.path.join("uploads", "requests")
+REGISTRATION_SUBDIR = os.path.join("uploads", "registrations")
 ALLOWED_DOC_EXT = {".jpg", ".jpeg", ".png", ".heic", ".pdf"}
 
 
@@ -771,9 +772,11 @@ def is_request_document(file_storage):
     return os.path.splitext(file_storage.filename)[1].lower() in ALLOWED_DOC_EXT
 
 
-def save_request_file(file_storage, static_folder, request_id, index):
+def save_request_file(file_storage, static_folder, request_id, index,
+                      subdir=REQUEST_SUBDIR, prefix="req"):
     """
-    Save one request attachment.
+    Save one request attachment, or a proof of registration when given
+    REGISTRATION_SUBDIR.
 
     Returns (relative_path, sha256, mime_type) or None if the extension
     is not allowed.
@@ -786,7 +789,7 @@ def save_request_file(file_storage, static_folder, request_id, index):
     if ext not in ALLOWED_DOC_EXT:
         return None
 
-    folder = os.path.join(static_folder, REQUEST_SUBDIR)
+    folder = os.path.join(static_folder, subdir)
     os.makedirs(folder, exist_ok=True)
 
     file_storage.stream.seek(0)
@@ -795,11 +798,11 @@ def save_request_file(file_storage, static_folder, request_id, index):
     file_storage.stream.seek(0)
 
     stamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    name = f"req{request_id}_{index}_{stamp}{ext}"
+    name = f"{prefix}{request_id}_{index}_{stamp}{ext}"
     file_storage.save(os.path.join(folder, name))
 
     mime = "application/pdf" if ext == ".pdf" else f"image/{ext.lstrip('.')}"
-    rel = f"{REQUEST_SUBDIR}/{name}".replace("\\", "/")
+    rel = f"{subdir}/{name}".replace("\\", "/")
 
     return rel, digest, mime
 

@@ -7,6 +7,8 @@ app/static/uploads/monitoring/*
 !app/static/uploads/monitoring/.gitkeep
 app/static/uploads/requests/*
 !app/static/uploads/requests/.gitkeep
+app/static/uploads/registrations/*
+!app/static/uploads/registrations/.gitkeep
 
 # Personal photographs. These belong to one account holder, not to the
 # project, so they stay on the machine that owns them.

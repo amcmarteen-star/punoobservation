@@ -1,0 +1,188 @@
+{% extends "Base.html" %}
+{% block title %}Register an organization - PuNoObservation{% endblock %}
+
+{% block extra_head %}
+<style>
+  .or-form { padding: 1.25rem; }
+  .or-form .um-field-row { margin-top: 1rem; }
+  .or-match { margin: 0.75rem 0 0; padding: 0.9rem 1rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); }
+  .or-match p { margin: 0 0 0.5rem; font-weight: 600; color: var(--text-heading); }
+  .or-match label { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0; padding: 0.5rem 0; font-weight: 500; overflow-wrap: anywhere; }
+  .or-match input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; }
+  .or-match small { display: block; color: var(--text-2); }
+  .or-foot { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.4rem; }
+  .or-foot a { text-decoration: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="um-header">
+  <div>
+    <div class="um-title-row"><h2>{{ 'Change your application' if reg else 'Register an organization' }}</h2></div>
+    <p class="um-subtitle">Your CENRO checks it. Once approved, you are the organization's leader.</p>
+  </div>
+</div>
+
+{% if reg and reg.review_note %}
+<div class="um-alert um-alert-warning" role="note">
+  <span class="um-alert-text"><strong>Note from the CENRO:</strong> {{ reg.review_note }}</span>
+</div>
+{% endif %}
+
+<form method="POST" enctype="multipart/form-data" class="um-panel or-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="um-field">
+    <label for="organization_name">Name of the organization <span class="um-req">*</span></label>
+    <input type="text" name="organization_name" id="organization_name" maxlength="150" required
+           list="or-names" autocomplete="off" value="{{ form.organization_name }}"
+           aria-describedby="or-name-hint">
+    <datalist id="or-names">{% for n in recorded_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>
+    <p class="um-field-hint" id="or-name-hint">Start typing. If your organization is in the list, choose it.</p>
+    {# Filled here after an error, and by the script below while typing. #}
+    <div id="or-matches" aria-live="polite">
+      {% if check and check.taken %}
+      <div class="or-match"><p>{{ check.message }}</p></div>
+      {% elif check and check.matches %}
+      <fieldset class="or-match">
+        <p>Is one of these your organization?</p>
+        {% for m in check.matches %}
+        <label>
+          <input type="radio" name="claim" value="{{ m.id }}" required {% if m.has_leader %}disabled{% elif form.claim == m.id|string %}checked{% endif %}>
+          <span>{{ '' if m.has_leader else 'Yes, this is mine: ' }}{{ m.name }}
+            <small>{{ m.reason }}. {{ m.sites }} recorded site{{ '' if m.sites == 1 else 's' }}.{% if m.has_leader %} It has a leader: ask them for an invite link.{% endif %}</small></span>
+        </label>
+        {% endfor %}
+        <label><input type="radio" name="claim" value="different" required {% if form.claim == 'different' %}checked{% endif %}><span>No, this is a different organization</span></label>
+      </fieldset>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="um-field-row">
+    <div class="um-field">
+      <label for="organization_type">Type <span class="um-req">*</span></label>
+      <select name="organization_type" id="organization_type" required>
+        <option value="">Choose a type</option>
+        {% for t in org_types %}<option {% if form.organization_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="um-field">
+      <label for="municipality">Municipality <span class="um-req">*</span></label>
+      <select name="municipality" id="municipality" required>
+        <option value="">Choose a municipality</option>
+        {% for m in municipalities %}<option {% if form.municipality == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+      <p class="um-field-hint">This decides which CENRO checks your application.</p>
+    </div>
+  </div>
+
+  <div class="um-field-row">
+    <div class="um-field">
+      <label for="contact_name">Contact person <span class="um-req">*</span></label>
+      <input type="text" name="contact_name" id="contact_name" maxlength="120" required value="{{ form.contact_name }}">
+    </div>
+    <div class="um-field">
+      <label for="contact_number">Mobile number <span class="um-req">*</span></label>
+      <input type="tel" name="contact_number" id="contact_number" maxlength="20" required placeholder="0917 123 4567" value="{{ form.contact_number }}">
+    </div>
+    <div class="um-field">
+      <label for="contact_email">Email (optional)</label>
+      <input type="email" name="contact_email" id="contact_email" maxlength="120" value="{{ form.contact_email }}">
+    </div>
+  </div>
+
+  <div class="um-field-row">
+    <div class="um-field">
+      <label for="proof_type">Proof of registration <span class="um-req">*</span></label>
+      <select name="proof_type" id="proof_type" required>
+        <option value="">Choose the proof</option>
+        {% for value, text in proof_types.items() %}<option value="{{ value }}" {% if form.proof_type == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="um-field" id="proof-other-field">
+      <label for="proof_other">If Other, what is it?</label>
+      <input type="text" name="proof_other" id="proof_other" maxlength="100" value="{{ form.proof_other }}">
+    </div>
+  </div>
+
+  <div class="um-field">
+    <label for="proof">Upload the proof {% if not reg %}<span class="um-req">*</span>{% endif %}</label>
+    <input type="file" name="proof" id="proof" class="form-control" multiple accept="image/*,.pdf"
+           data-upload-zone data-photo-preview data-photo-label="Proof of registration"
+           data-max-files="{{ app_limits.maxRequestFiles }}" data-max-mb="{{ app_limits.maxFileMb }}">
+    <p class="um-field-hint">
+      Images or PDF, up to {{ app_limits.maxRequestFiles }} files of {{ app_limits.maxFileMb }} MB each.
+      Only you and your CENRO can open them.
+      {% if reg %}The files you already sent are kept. Add more only if needed.{% endif %}
+    </p>
+  </div>
+
+  <div class="or-foot">
+    <button type="submit" class="um-btn-confirm">{{ 'Send again' if reg else 'Send application' }}</button>
+    <a class="um-btn-cancel" href="{{ url_for('registration.detail', registration_id=reg.registration_id) if reg else url_for('dashboard.my_account') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    var name = document.getElementById("organization_name");
+    var box = document.getElementById("or-matches");
+    var last = name.value.trim();
+    var timer = null;
+
+    function el(tag, text) {
+      var e = document.createElement(tag);
+      if (text) e.textContent = text;
+      return e;
+    }
+    function choice(value, text, small, disabled) {
+      var label = el("label"), input = el("input"), span = el("span", text);
+      input.type = "radio"; input.name = "claim"; input.value = value;
+      input.required = true; input.disabled = disabled;
+      if (small) span.appendChild(el("small", small));
+      label.appendChild(input); label.appendChild(span);
+      return label;
+    }
+    function show(data) {
+      box.textContent = "";
+      if (!data.taken && !data.matches.length) return;
+      var set = el("fieldset");
+      set.className = "or-match";
+      set.appendChild(el("p", data.taken ? data.message : "Is one of these your organization?"));
+      data.matches.forEach(function (m) {
+        var small = m.reason + ". " + m.sites + " recorded site" + (m.sites === 1 ? "" : "s") + ".";
+        if (m.has_leader) small += " It has a leader: ask them for an invite link.";
+        set.appendChild(choice(m.id, (m.has_leader ? "" : "Yes, this is mine: ") + m.name, small, m.has_leader));
+      });
+      if (!data.taken) set.appendChild(choice("different", "No, this is a different organization", "", false));
+      box.appendChild(set);
+    }
+    function check() {
+      var value = name.value.trim();
+      if (value === last) return;
+      last = value;
+      box.textContent = "";
+      if (value.length < 3) return;
+      fetch("{{ url_for('registration.check_name') }}?name=" + encodeURIComponent(value))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) { if (data && value === last) show(data); })
+        .catch(function () { /* the server checks again on sending */ });
+    }
+    name.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(check, 350); });
+    name.addEventListener("change", check);
+
+    var proof = document.getElementById("proof_type");
+    var other = document.getElementById("proof_other");
+    function toggle() {
+      var on = proof.value === "Other";
+      document.getElementById("proof-other-field").hidden = !on;
+      other.required = on;
+    }
+    proof.addEventListener("change", toggle);
+    toggle();
+  }());
+</script>
+{% endblock %}

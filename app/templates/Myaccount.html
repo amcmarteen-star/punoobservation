@@ -379,6 +379,16 @@
 </div>
 {% endif %}
 
+{% if not my_org and user.role == 'normal_user' %}
+<div class="um-panel" id="organization">
+  <div class="um-panel-head"><h3>Organization</h3></div>
+  <div style="padding: 1.25rem;">
+    <p>You are not in an organization. Open an invite link from a leader, or register your organization.</p>
+    <p class="mb-0"><a href="{{ url_for('registration.register') }}">Register an organization</a></p>
+  </div>
+</div>
+{% endif %}
+
 <!-- ============ BARANGAY ============ -->
 <div class="um-panel" id="barangay">
   <div class="um-panel-head">

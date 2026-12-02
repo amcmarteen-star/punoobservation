@@ -46,7 +46,7 @@
     </div>
     <p class="um-subtitle">
       {% if invalid %}This invite link cannot be used.
-      {% elif blocked %}You are already in an organization.
+      {% elif blocked %}{% if application %}You have an open application.{% else %}You are already in an organization.{% endif %}
       {% else %}You were invited to join {{ org.organization_name }}.{% endif %}
     </p>
   </div>
@@ -79,10 +79,14 @@
     {% elif blocked %}
       <p>{{ blocked }}</p>
       <div class="oj-actions">
+        {% if application %}
+        <a class="oj-link" href="{{ url_for('registration.detail', registration_id=application.registration_id) }}">Open my application</a>
+        {% else %}
         <a class="oj-link" href="{{ url_for('dashboard.my_account') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           Go to My Account to leave it
         </a>
+        {% endif %}
       </div>
     {% else %}
       <p>Your leader will review your request. You can use the system while you wait.</p>

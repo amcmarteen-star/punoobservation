@@ -1,7 +1,7 @@
 # app/routes/admin.py
 from flask import Blueprint, render_template, request, flash, redirect, url_for, session, jsonify, current_app, send_file, g
 from app.extensions import db
-from app.models import User, Location, Organization, Site, TreeSpecie, ReforestationRecord, Request, Notification, MonitoringReport, MonitoringPlot, MonitoringPhoto,ReforestationRecord,Site,AuditLog, SiteVisit, VisitAssignment
+from app.models import OrganizationRegistration, User, Location, Organization, Site, TreeSpecie, ReforestationRecord, Request, Notification, MonitoringReport, MonitoringPlot, MonitoringPhoto,ReforestationRecord,Site,AuditLog, SiteVisit, VisitAssignment
 from app.utils.decorators import admin_required, superadmin_required
 from app.utils.audit import log_action
 from app.services.request_stage import AT_ORGANIZATION, cenro_problem
@@ -495,6 +495,8 @@ def _user_work_counts(user):
         "site visit boundaries published": SiteVisit.query.filter_by(published_by=uid).count(),
         "site visits assigned to them": VisitAssignment.query.filter_by(officer_id=uid).count(),
         "site visits they assigned": VisitAssignment.query.filter_by(assigned_by=uid).count(),
+        "organization applications sent": OrganizationRegistration.query.filter_by(applicant_id=uid).count(),
+        "organization applications reviewed": OrganizationRegistration.query.filter_by(reviewed_by=uid).count(),
     }
     return {k: v for k, v in counts.items() if v}
 

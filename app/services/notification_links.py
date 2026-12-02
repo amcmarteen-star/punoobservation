@@ -48,6 +48,9 @@ def notification_url(n):
         if req_id:
             return url_for('dashboard.request_detail', request_id=req_id)
         return url_for('dashboard.requests_page')
+    if n.registration_id:
+        return url_for('registration.detail',
+                       registration_id=n.registration_id)
     if n.request_id:
         if staff:
             return url_for('admin.review_request_detail',

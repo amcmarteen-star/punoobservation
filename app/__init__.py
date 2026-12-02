@@ -47,6 +47,10 @@ def create_app():
     from app.utils.jurisdiction import area_label
     from app.services.request_stage import request_label
     app.jinja_env.filters['request_label'] = request_label
+    from app.services.org_registration import LABELS, proof_label
+    app.jinja_env.filters['registration_label'] = (
+        lambda status: LABELS.get(status, status))
+    app.jinja_env.filters['proof_label'] = proof_label
     from app.services.notification_links import notification_url
     app.jinja_env.globals['notification_url'] = notification_url
     from app.services.notification_links import notification_icon
@@ -126,6 +130,9 @@ def create_app():
         'organization.org_members_page': 'partials/faq/_organization.html',
         'organization.join_page': 'partials/faq/_organization.html',
         'organization.organizations_list': 'partials/faq/_organization.html',
+        'registration.register': 'partials/faq/_organization.html',
+        'registration.detail': 'partials/faq/_organization.html',
+        'registration.edit': 'partials/faq/_organization.html',
         # field officers
         'dashboard.reports_page': 'partials/faq/_reports.html',
         'dashboard.my_reports_page': 'partials/faq/_my_reports.html',
@@ -201,16 +208,19 @@ def create_app():
     from app.routes.admin import admin_bp
     from app.routes.visits import visits_bp
     from app.routes.organization import org_bp
+    from app.routes.registration import registration_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(org_bp)
+    app.register_blueprint(registration_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(visits_bp)
 
-    # Request documents (letters, IDs, land papers) are private: they are
-    # served only through dashboard.request_document, which checks who
-    # may see the request. The public static path to them is closed.
+    # Request documents (letters, IDs, land papers) and proofs of
+    # registration are private: they are served only through
+    # dashboard.request_document and registration.document, which check
+    # who may see them. The public static path to them is closed.
     from flask import abort as _abort, request as _request
 
     @app.before_request
@@ -219,7 +229,8 @@ def create_app():
         # normalised first, so "/static/uploads/x/../requests/..." and
         # backslashes cannot walk around the check
         path = posixpath.normpath(_request.path.replace(chr(92), '/')).lower()
-        if path.startswith('/static/uploads/requests/'):
+        if path.startswith(('/static/uploads/requests/',
+                            '/static/uploads/registrations/')):
             _abort(404)
 
     # "Use my location" reads the barangay outlines (2.4 MB of GeoJSON)

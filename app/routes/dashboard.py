@@ -8,6 +8,7 @@ from app.models import (
     User, TreeSpecie, AuditLog, SpeciesCategory, SyntheticSiteArea,
 )
 from app.utils.audit import log_action
+from app.utils.documents import send_private_document
 from app.utils.organization import request_block
 from app.utils.tour import TOUR_VERSION
 from app.services.request_stage import (
@@ -1990,11 +1991,6 @@ def can_open_document(user, req):
             and cenro_for_municipality(municipality) == user.cenro)
 
 
-# Opened in the browser; any other type is downloaded, never rendered.
-INLINE_DOCUMENT_TYPES = ('application/pdf', 'image/jpeg', 'image/png',
-                         'image/webp', 'image/gif')
-
-
 @dashboard_bp.route('/requests/documents/<int:attachment_id>')
 @login_required
 def request_document(attachment_id):
@@ -2004,25 +2000,13 @@ def request_document(attachment_id):
     path to them is closed (app/__init__.py), so this is the only way in.
     ?download=1 asks for a download instead of a view.
     """
-    from flask import send_file
     att = db.session.get(RequestAttachment, attachment_id)
     if att is None:
         abort(404)
     user = db.session.get(User, session.get('user_id'))
     if not can_open_document(user, att.request):
         abort(403)
-    root = os.path.abspath(current_app.static_folder)
-    path = os.path.abspath(os.path.join(root, att.file_url))
-    if not path.startswith(root + os.sep) or not os.path.isfile(path):
-        abort(404)
-    mime = att.mime_type or 'application/octet-stream'
-    inline = mime in INLINE_DOCUMENT_TYPES and not request.args.get('download')
-    resp = send_file(path, mimetype=mime, as_attachment=not inline,
-                     download_name=att.original_name or os.path.basename(path),
-                     max_age=0)
-    resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Cache-Control'] = 'private, no-store'
-    return resp
+    return send_private_document(att)
 
 
 def _request_back_link(user):

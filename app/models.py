@@ -757,6 +757,10 @@ class Notification(db.Model):
     site_id = db.Column(db.Integer, db.ForeignKey('site.site_id'), nullable=True)
     # set on request notices, so the row links to the request's page
     request_id = db.Column(db.Integer, db.ForeignKey('request.request_id'), nullable=True)
+    # set on notices about an organization application, so the row links to it
+    registration_id = db.Column(
+        db.Integer, db.ForeignKey('organization_registration.registration_id'),
+        nullable=True)
     notification_type = db.Column(db.String(100), nullable=False)
     message = db.Column(db.Text, nullable=False)
 
@@ -840,3 +844,85 @@ class RequestAttachment(db.Model):
         nullable=False,
         default=manila_now
     )
+
+class OrganizationRegistration(db.Model):
+    """
+    An application to register an organization, or to take over one that
+    is already recorded but has no leader (claimed_organization_id).
+
+    No Organization row is made until the CENRO approves, so a pending
+    application has no invite link, members or requests. The rules are in
+    app/services/org_registration.py.
+    """
+    __tablename__ = 'organization_registration'
+    # one open application per person
+    __table_args__ = (
+        db.Index('ix_org_registration_cenro_status', 'cenro', 'status'),
+        db.Index('uq_org_registration_open_applicant', 'applicant_id',
+                 unique=True,
+                 postgresql_where=db.text("status IN ('Pending', 'Returned')"),
+                 sqlite_where=db.text("status IN ('Pending', 'Returned')")),
+    )
+
+    registration_id = db.Column(db.Integer, primary_key=True)
+    applicant_id = db.Column(
+        db.Integer, db.ForeignKey('users.user_id'), nullable=False)
+
+    organization_name = db.Column(db.String(150), nullable=False)
+    organization_type = db.Column(db.String(100), nullable=False)
+    municipality = db.Column(db.String(100), nullable=False)
+    # from the municipality, never from the form
+    cenro = db.Column(db.String(100), nullable=False)
+
+    contact_name = db.Column(db.String(120), nullable=False)
+    contact_number = db.Column(db.String(11), nullable=False)
+    contact_email = db.Column(db.String(120), nullable=True)
+
+    # SEC, CDA, DOLE, LGU or Other; proof_other says what "Other" is
+    proof_type = db.Column(db.String(30), nullable=False)
+    proof_other = db.Column(db.String(100), nullable=True)
+
+    # The recorded organization the applicant says is theirs. NULL when
+    # they are registering a new one.
+    claimed_organization_id = db.Column(
+        db.Integer, db.ForeignKey('organization.organization_id'),
+        nullable=True)
+
+    # Pending, Returned, Approved, Rejected or Withdrawn
+    status = db.Column(db.String(20), nullable=False, default='Pending',
+                       server_default='Pending')
+    review_note = db.Column(db.Text, nullable=True)
+    reviewed_by = db.Column(
+        db.Integer, db.ForeignKey('users.user_id'), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=manila_now)
+    resubmitted_at = db.Column(db.DateTime, nullable=True)
+
+    # The organization the applicant now leads. Set on approval.
+    organization_id = db.Column(
+        db.Integer, db.ForeignKey('organization.organization_id'),
+        nullable=True)
+
+    applicant = db.relationship('User', foreign_keys=[applicant_id])
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by])
+    claimed_organization = db.relationship(
+        'Organization', foreign_keys=[claimed_organization_id])
+    documents = db.relationship(
+        'OrganizationRegistrationDocument', backref='registration',
+        lazy=True, cascade='all, delete-orphan',
+        order_by='OrganizationRegistrationDocument.document_id')
+
+
+class OrganizationRegistrationDocument(db.Model):
+    """A proof of registration. Private: see registration.document."""
+    __tablename__ = 'organization_registration_document'
+
+    document_id = db.Column(db.Integer, primary_key=True)
+    registration_id = db.Column(
+        db.Integer, db.ForeignKey('organization_registration.registration_id'),
+        nullable=False)
+    file_url = db.Column(db.String(255), nullable=False)
+    original_name = db.Column(db.String(255), nullable=True)
+    file_hash = db.Column(db.String(64), nullable=True)
+    mime_type = db.Column(db.String(60), nullable=True)
+    uploaded_at = db.Column(db.DateTime, nullable=False, default=manila_now)

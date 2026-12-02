@@ -124,6 +124,12 @@
     display: none !important;
   }
 
+  .ol-app {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 0.75rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--line);
+  }
+  .ol-app > div { min-width: 0; overflow-wrap: anywhere; }
+
   .ol-none {
     padding: 1.5rem 0.5rem;
     text-align: center;
@@ -211,6 +217,31 @@
   </div>
 </div>
 
+{% if applications is not none %}
+<div class="um-panel" id="pending">
+  <div class="um-panel-head ol-head">
+    <h3>Pending organizations</h3>
+    <span class="ol-count">{{ applications|length }}</span>
+  </div>
+  {% for a in applications %}
+  <div class="ol-app">
+    <div>
+      <span class="ol-name">{{ a.organization_name }}</span>
+      <span class="ol-type">{{ a.municipality }} &middot; from {{ a.applicant.username }}, {{ (a.resubmitted_at or a.submitted_at)|datetime_ph }}</span>
+      {% if a.claimed_organization %}
+      <span class="ol-type"><strong>Claims existing organization: {{ a.claimed_organization.organization_name }}</strong>
+        ({{ match_reason(a.organization_name, a.claimed_organization.organization_name) or 'Chosen by the applicant' }})</span>
+      {% endif %}
+      <span class="ol-type">{{ a.status|registration_label }}</span>
+    </div>
+    <a class="ol-open" href="{{ url_for('registration.detail', registration_id=a.registration_id) }}">{{ 'Review' if a.status == 'Pending' else 'Open' }}</a>
+  </div>
+  {% else %}
+  <p class="ol-none">No applications are waiting.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="um-panel">
   <div class="um-panel-head ol-head">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
@@ -264,7 +295,7 @@
   </table>
   <p class="ol-none" id="ol-none" hidden>No organization matches your search. Try part of the name.</p>
   {% else %}
-  <p class="ol-none">No organizations yet. They are added when DENR contract files are imported in Reference Dataset, or when a site is created for a new organization.</p>
+  <p class="ol-none">No organizations yet. They are added when DENR contract files are imported in Reference Dataset, when a site is created for a new organization, or when a CENRO approves an application.</p>
   {% endif %}
 </div>
 
