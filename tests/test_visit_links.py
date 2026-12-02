@@ -99,6 +99,7 @@ def run(app, s):
     # ---- B: pages ------------------------------------------------------------
     client = app.test_client()
     citizen = s.citizen
+    base.join_seed_org(citizen.user_id)
     base.login(client, citizen.user_id, citizen.username, 'normal_user', None)
 
     def visit_page(path):
@@ -135,6 +136,7 @@ def run(app, s):
     stranger.set_password('synthetic-password')
     db.session.add(stranger)
     db.session.commit()
+    base.join_seed_org(stranger.user_id)
     base.login(client, stranger.user_id, stranger.username, 'normal_user', None)
     code, where, _ = visit_page(f'/sites/{site_id}/visits')
     check('B stranger: My Requests, not the request',

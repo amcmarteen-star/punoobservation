@@ -349,10 +349,6 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
   </button>
   <p class="um-hint">
     {{ request_block[1] }}
-    {% if request_block[0] == 'individual' %}
-    Is your organization not registered yet?
-    <a href="{{ url_for('registration.register') }}">Register an organization</a>
-    {% endif %}
     {% if request_block[0] == 'staff_admin' %}
     <a href="{{ url_for('admin.review_requests') }}">Go to Review Requests</a>
     {% endif %}
@@ -563,7 +559,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               <button type="submit" class="um-btn-confirm">Send again</button>
             </form>
             {% endif %}
-            {% if r.status in pending_statuses and not r.created_site %}
+            {% if r.status in pending_statuses and not r.created_site and not left_organization_of(me, r) %}
             <button type="button" class="req-cancel-btn"
                     data-action="{{ url_for('dashboard.cancel_request', request_id=r.request_id) }}"
                     data-label="{{ r.request_type }}{% if r.location %} for {{ r.location.barangay }}, {{ r.location.municipality }}{% endif %}"

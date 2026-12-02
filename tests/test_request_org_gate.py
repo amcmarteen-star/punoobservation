@@ -95,6 +95,9 @@ def run(app):
     active_id = make_user('syn_active_member', org_id, 'active')
     db.session.commit()
 
+    # the seed gives the citizen an organization but no membership
+    db.session.get(User, s.citizen_id).organization_id = None
+    db.session.commit()
     individual = app.test_client()
     base.login(individual, s.citizen_id, s.citizen_name, 'normal_user', None)
     pending = app.test_client()
@@ -115,10 +118,10 @@ def run(app):
     r = post_request(individual)
     check('1 individual POST is refused (redirected)', r.status_code == 302)
     check('1 individual POST saves nothing', request_count() == before)
-    page = individual.get('/requests').get_data(as_text=True)
-    check('1 individual sees the invite message',
-          'Only organization members can request sites. Ask your organization'
-          ' leader for an invite link.' in page)
+    page = individual.get('/requests', follow_redirects=True).get_data(as_text=True)
+    check('1 individual is told to join or register',
+          'Join with an invite link' in page
+          and 'Register an organization' in page)
     check('1 individual has no working Add Request button',
           'class="um-btn-add" href="/gis-map?request=1"' not in page)
 
@@ -128,9 +131,9 @@ def run(app):
     before = request_count()
     post_request(pending)
     check('2 pending POST is refused', request_count() == before)
-    page = pending.get('/requests').get_data(as_text=True)
-    check('2 pending member sees the approval message',
-          'You can request sites once your leader approves you.' in page)
+    page = pending.get('/requests', follow_redirects=True).get_data(as_text=True)
+    check('2 pending member sees what they wait for',
+          'Waiting for your CENRO' in page)
 
     # ------------------------------------------------------------------
     # 3-4. staff

@@ -284,6 +284,10 @@ def run(app, s):
     # --- 7. Cancelled is handled everywhere -----------------------------
     mine = app.test_client()
     base.login(mine, member, 'syn_member', 'normal_user', None)
+    check('7 someone who left can still read the withdrawn requests',
+          f'/requests/{pending}"' in mine.get('/my-organization').get_data(as_text=True)
+          and mine.get(f'/requests/{pending}').status_code == 200)
+    base.join_seed_org(member)
     pend = mine.get('/requests?status=Pending').get_data(as_text=True)
     canc = mine.get('/requests?status=Cancelled').get_data(as_text=True)
     check('7 member: Cancelled is not under Pending',

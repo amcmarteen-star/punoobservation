@@ -8,6 +8,9 @@ def login_required(f):
             flash("Please log in to access this page.", "warning")
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
+    # Read by the organization check in app/__init__.py: a page without
+    # this is open to guests, so it stays open to everyone.
+    decorated_function.needs_login = True
     return decorated_function
 
 def admin_required(f):

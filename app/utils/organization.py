@@ -113,6 +113,32 @@ def is_last_active_leader(user):
     return other is None
 
 
+# The signed-in pages that work without an active membership. Everything
+# else that needs a login is closed until then (app/__init__.py), so a new
+# page is closed unless it is added here.
+NO_ORG_ENDPOINTS = {
+    'organization.no_org', 'organization.open_invite',
+    'organization.join_request', 'organization.leave_org',
+    'registration.register', 'registration.check_name', 'registration.edit',
+    'registration.detail', 'registration.withdraw', 'registration.document',
+    'dashboard.my_account', 'dashboard.set_profile', 'dashboard.set_barangay',
+    'dashboard.notifications_page', 'dashboard.api_notifications',
+    'dashboard.mark_notification_read', 'dashboard.mark_notification_unread',
+    'dashboard.delete_notification', 'dashboard.mark_all_notifications_read',
+    # past requests, read only
+    'dashboard.request_detail', 'dashboard.request_document',
+    'dashboard.tour_done',
+}
+
+
+def needs_organization(user):
+    """True for a partner account that is not an active member: no
+    organization, or still waiting for approval."""
+    return bool(user and user.role == 'normal_user'
+                and not (user.organization_id
+                         and user.org_status == 'active'))
+
+
 STAFF_ROLES = ('admin', 'superadmin', 'field_officer')
 
 REQUEST_BLOCK_TEXT = {

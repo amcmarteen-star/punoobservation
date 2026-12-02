@@ -67,6 +67,7 @@ def run(app, s):
 
     # --- arrange: one request per status for the citizen, one for the officer
     base.fresh()
+    base.join_seed_org(s.citizen_id)
     loc = Location.query.filter_by(barangay='Bacag').first()
     submitted = mk_request(s.citizen_id, loc.location_id, 'Submitted', 'TYPE-SUBMITTED')
     review = mk_request(s.citizen_id, loc.location_id, 'Under Review', 'TYPE-REVIEW')

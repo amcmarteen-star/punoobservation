@@ -129,6 +129,7 @@ def create_app():
         'organization.members_page': 'partials/faq/_organization.html',
         'organization.org_members_page': 'partials/faq/_organization.html',
         'organization.join_page': 'partials/faq/_organization.html',
+        'organization.no_org': 'partials/faq/_organization.html',
         'organization.organizations_list': 'partials/faq/_organization.html',
         'registration.register': 'partials/faq/_organization.html',
         'registration.detail': 'partials/faq/_organization.html',
@@ -190,7 +191,9 @@ def create_app():
     @app.context_processor
     def _org_context():
         from app.models import Organization, User
-        empty = {"org_role": None, "org_status": None, "my_org": None}
+        from app.utils.organization import needs_organization
+        empty = {"org_role": None, "org_status": None, "my_org": None,
+                 "needs_org": False}
         if not session.get('user_id'):
             return empty
         user = db.session.get(User, session['user_id'])
@@ -200,7 +203,8 @@ def create_app():
                if user.organization_id else None)
         return {"org_role": user.org_role,
                 "org_status": user.org_status,
-                "my_org": org}
+                "my_org": org,
+                "needs_org": needs_organization(user)}
 
     # Register Blueprints
     from app.routes.auth import auth_bp
@@ -309,6 +313,31 @@ def create_app():
             return
         flash("Set your own password before continuing.", "warning")
         return redirect(url_for('dashboard.my_account'))
+
+    @app.before_request
+    def _require_organization():
+        """Without an active membership, only the pages guests see and
+        NO_ORG_ENDPOINTS work. Read from the database every time, so a
+        removed member loses access at once."""
+        if session.get('role') != 'normal_user' or not session.get('user_id'):
+            return
+        view = app.view_functions.get(request.endpoint)
+        if view is None or not getattr(view, 'needs_login', False):
+            return
+        from app.models import User
+        from app.utils.organization import (
+            NO_ORG_ENDPOINTS, needs_organization,
+        )
+        if request.endpoint in NO_ORG_ENDPOINTS:
+            return
+        if not needs_organization(db.session.get(User, session['user_id'])):
+            return
+        message = "You need to be a member of an organization to do that."
+        if request.path.startswith('/api/'):
+            return jsonify(ok=False, error=message), 403
+        if request.method not in ('GET', 'HEAD'):
+            flash(message, "danger")
+        return redirect(url_for('organization.no_org'))
 
     # CLI Command to create privileged users
     @app.cli.command("create-user")

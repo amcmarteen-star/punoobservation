@@ -79,7 +79,7 @@ def _read_form():
 def _form_page(form, reg=None):
     name = form['organization_name']
     return render_template(
-        'Orgregister.html', active_page='account', form=form, reg=reg,
+        'Orgregister.html', active_page='my_org', form=form, reg=reg,
         org_types=ORG_TYPES, proof_types=PROOF_TYPES,
         municipalities=municipalities(), recorded_names=recorded_names(),
         check=_check(name) if name else None)
@@ -331,7 +331,7 @@ def detail(registration_id):
     claimed = reg.claimed_organization
     return render_template(
         'Orgregistration.html',
-        active_page='orgs' if reviewer else 'account',
+        active_page='orgs' if reviewer else 'my_org',
         reg=reg,
         is_reviewer=reviewer,
         is_applicant=user.user_id == reg.applicant_id,

@@ -111,6 +111,17 @@ def login(client, uid, username, role, cenro):
         s['must_change_password'] = False
 
 
+def join_seed_org(user_id, org_role='member'):
+    """An active member of the seed organization: what the dashboard and
+    the requests page need."""
+    user = db.session.get(User, user_id)
+    user.organization_id = db.session.query(
+        Organization.organization_id).filter_by(
+        organization_name='Synthetic Peoples Organization').scalar()
+    user.org_role, user.org_status = org_role, 'active'
+    db.session.commit()
+
+
 def logout(client):
     with client.session_transaction() as s:
         s.clear()

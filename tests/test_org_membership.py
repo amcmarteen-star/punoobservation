@@ -285,10 +285,15 @@ def run(app):
     check("12 leader of A cannot open B's members page: 403",
           r.status_code == 403)
 
-    login(client, s['member_b'])
+    login(client, s['active_a'])
     r = client.get('/org/members')
     check('12 plain member cannot open the members page: 403',
           r.status_code == 403)
+    login(client, s['member_b'])
+    r = client.get('/org/members')
+    check('12 nor can a pending one: sent to their own page',
+          r.status_code == 302
+          and r.headers['Location'] == '/my-organization')
 
     # ------------------------------------------------------------------
     # 13. organizations list

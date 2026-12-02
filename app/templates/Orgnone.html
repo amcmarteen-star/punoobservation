@@ -1,0 +1,105 @@
+{% extends "Base.html" %}
+{% block title %}My Organization - PuNoObservation{% endblock %}
+
+{% block extra_head %}
+<style>
+  .on-body { padding: 1.25rem; }
+  .on-body p { margin: 0 0 0.75rem; color: var(--text-body); }
+  .on-body a.um-btn-confirm, .on-body a.um-btn-cancel { display: inline-block; text-decoration: none; }
+  .on-body form { margin: 0; }
+  .on-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.25rem; align-items: start; }
+  .on-grid .um-panel { margin: 0; }
+  .on-grid .um-field { margin: 0 0 0.9rem; }
+  .on-grid + .um-panel { margin-top: 1.25rem; }
+  .on-req { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .on-req:first-of-type { border-top: none; }
+  .on-req span { color: var(--text-2); font-size: 0.85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% macro application_card(reg, heading) %}
+<div class="um-panel">
+  <div class="um-panel-head"><h3>{{ heading }}</h3></div>
+  <div class="on-body">
+    <p><strong>{{ reg.organization_name }}</strong><br>{{ reg.status|registration_label }}</p>
+    {% if reg.review_note %}<p><strong>Note from the CENRO:</strong> {{ reg.review_note }}</p>{% endif %}
+    <a class="{{ 'um-btn-confirm' if reg.status in ('Pending', 'Returned') else 'um-btn-cancel' }}"
+       href="{{ url_for('registration.detail', registration_id=reg.registration_id) }}">
+      {{ 'Change and send again' if reg.status == 'Returned' else 'Open my application' }}
+    </a>
+  </div>
+</div>
+{% endmacro %}
+
+<div class="um-header">
+  <div>
+    <div class="um-title-row"><h2>{{ ('Waiting for your leader' if has_leader else 'Waiting for your CENRO') if my_org else 'You are not in an organization' }}</h2></div>
+    <p class="um-subtitle">
+      {% if my_org %}You asked to join {{ my_org.organization_name }}.
+      {% elif application %}Your CENRO decides on your application.
+      {% else %}Join an organization or register yours to use the dashboard and request sites.{% endif %}
+    </p>
+  </div>
+</div>
+
+{% if my_org %}
+<div class="um-panel">
+  <div class="um-panel-head"><h3>{{ my_org.organization_name }}</h3></div>
+  <div class="on-body">
+    {% if has_leader %}
+    <p>Its leader reviews your request. You will be notified.</p>
+    {% else %}
+    <p>This organization has no leader yet, so your CENRO reviews your request. You will be notified.</p>
+    <p>Are you its leader? Cancel this request, then register the organization and say it is yours.</p>
+    {% endif %}
+    <form method="POST" action="{{ url_for('organization.leave_org') }}"
+          onsubmit="return confirm('Cancel your request to join?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="um-btn-cancel">Cancel my request to join</button>
+    </form>
+  </div>
+</div>
+{% elif application %}
+{{ application_card(application, 'Your application') }}
+{% else %}
+<div class="on-grid">
+  <div class="um-panel">
+    <div class="um-panel-head"><h3>Join with an invite link</h3></div>
+    <form method="POST" action="{{ url_for('organization.open_invite') }}" class="on-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p>Ask your organization's leader for the link.</p>
+      <div class="um-field">
+        <label for="invite_link">Invite link</label>
+        <input type="text" name="invite_link" id="invite_link" required autocomplete="off" placeholder="Paste the link here">
+      </div>
+      <button type="submit" class="um-btn-confirm">Open the link</button>
+    </form>
+  </div>
+  <div class="um-panel">
+    <div class="um-panel-head"><h3>Register an organization</h3></div>
+    <div class="on-body">
+      <p>For leaders. Your organization may already be recorded: you can say it is yours.</p>
+      <p>Your CENRO checks your proof of registration.</p>
+      <a class="um-btn-confirm" href="{{ url_for('registration.register') }}">Register an organization</a>
+    </div>
+  </div>
+  {% if last_application %}{{ application_card(last_application, 'Your last application') }}{% endif %}
+</div>
+{% endif %}
+
+{% if old_requests %}
+<div class="um-panel">
+  <div class="um-panel-head"><h3>Your past requests</h3></div>
+  <div class="on-body">
+    <p>You can read these. You cannot change them.</p>
+    {% for r in old_requests %}
+    <div class="on-req">
+      <a href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}">Request #{{ r.request_id }}: {{ r.request_type }}{% if r.location %}, {{ r.location.barangay }}, {{ r.location.municipality }}{% endif %}</a>
+      <span>{{ r.status|request_label }} &middot; {{ r.date_submitted|date_ph }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

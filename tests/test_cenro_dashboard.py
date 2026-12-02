@@ -447,16 +447,12 @@ def run_drill(app, s, org_id, urdaneta, provincial):
 
     citizen.org_status = 'pending'
     db.session.commit()
-    phtml = member.get('/dashboard').get_data(as_text=True)
-    check('5 pending member: map section is the barangay',
-          'Sites in your barangay' in phtml)
-    check_section_matches_tiles('pending member', phtml)
+    check('5 pending member: no dashboard',
+          member.get('/dashboard').headers.get('Location') == '/my-organization')
     citizen.organization_id = citizen.org_role = citizen.org_status = None
     db.session.commit()
-    ihtml = member.get('/dashboard').get_data(as_text=True)
-    check('5 individual: map section is the barangay',
-          'Sites in your barangay' in ihtml)
-    check_section_matches_tiles('individual', ihtml)
+    check('5 no organization: no dashboard',
+          member.get('/dashboard').headers.get('Location') == '/my-organization')
     citizen.organization_id, citizen.org_role, citizen.org_status = org_id, 'member', 'active'
     db.session.commit()
 

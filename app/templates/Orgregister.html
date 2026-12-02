@@ -120,7 +120,7 @@
 
   <div class="or-foot">
     <button type="submit" class="um-btn-confirm">{{ 'Send again' if reg else 'Send application' }}</button>
-    <a class="um-btn-cancel" href="{{ url_for('registration.detail', registration_id=reg.registration_id) if reg else url_for('dashboard.my_account') }}">Cancel</a>
+    <a class="um-btn-cancel" href="{{ url_for('registration.detail', registration_id=reg.registration_id) if reg else url_for('organization.no_org') }}">Cancel</a>
   </div>
 </form>
 {% endblock %}

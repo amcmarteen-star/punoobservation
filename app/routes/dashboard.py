@@ -9,7 +9,7 @@ from app.models import (
 )
 from app.utils.audit import log_action
 from app.utils.documents import send_private_document
-from app.utils.organization import request_block
+from app.utils.organization import needs_organization, request_block
 from app.utils.tour import TOUR_VERSION
 from app.services.request_stage import (
     ORG_PENDING, SUBMITTED, AT_ORGANIZATION, CENRO_ACTIONABLE,
@@ -1798,6 +1798,7 @@ def requests_page():
         tab=tab,
         in_org=in_org,
         is_org_leader=is_leader,
+        left_organization_of=left_organization_of,
         counts=counts,
         total_count=base().count(),
         status_filter=status_filter,
@@ -1810,6 +1811,13 @@ def requests_page():
         adoption_type=ADOPTION_REQUEST_TYPE,
         description_template=DESCRIPTION_TEMPLATE,
     )
+
+
+def left_organization_of(user, req):
+    """True when the request belongs to an organization the user is not in."""
+    return bool(req.organization_id
+                and (user is None
+                     or user.organization_id != req.organization_id))
 
 
 @dashboard_bp.route('/requests/<int:request_id>/cancel', methods=['POST'])
@@ -1840,6 +1848,13 @@ def cancel_request(request_id):
     if req.user_id != user_id:
         flash("You can only cancel requests you sent. Ask the person who "
               "sent it to cancel it.", "danger")
+        return redirect(back)
+
+    # It belongs to the organization it was sent from. Someone who has
+    # left can read it; the organization's leader can withdraw it.
+    if left_organization_of(db.session.get(User, user_id), req):
+        flash("You left the organization this request belongs to, so you "
+              "can only read it.", "danger")
         return redirect(back)
 
     if req.status not in PENDING_REQUEST_STATUSES:
@@ -2021,6 +2036,8 @@ def _request_back_link(user):
                          'Organization requests'),
     }
     default = ((url_for('admin.review_requests'), 'All requests') if staff
+               else (url_for('organization.no_org'), 'My Organization')
+               if needs_organization(user)
                else (url_for('dashboard.requests_page'), 'My requests'))
     url, label = places.get(request.args.get('from'), default)
     return {'url': url, 'label': label}

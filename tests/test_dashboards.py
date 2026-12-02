@@ -103,8 +103,10 @@ def run(app):
         organization_name='Synthetic Peoples Organization').scalar()
 
     # ---- people ----------------------------------------------------------
-    indiv = make_user('syn_indiv_d')                       # no barangay
-    indiv_b = make_user('syn_indiv_bgy_d', location_id=bacag_id)
+    active = dict(org_id=org_id, org_role='member', org_status='active')
+    indiv = make_user('syn_indiv_d', **active)             # no barangay
+    indiv_b = make_user('syn_indiv_bgy_d', location_id=bacag_id, **active)
+    loner = make_user('syn_loner_d')                       # no organization
     leader = make_user('syn_leader_d', org_id=org_id, org_role='leader',
                        org_status='active', location_id=bacag_id)
     waiting = make_user('syn_waiting_d', org_id=org_id, org_role='member',
@@ -172,7 +174,7 @@ def run(app):
     # ------------------------------------------------------------------
     page = indiv_c.get('/dashboard').get_data(as_text=True)
     check('3 no barangay: a message with a link to My Account',
-          'Your barangay is not set yet' in page
+          'Set your barangay in' in page
           and 'href="/account#barangay"' in page)
 
     r = indiv_c.post('/account/barangay', data={'location_id': str(bacag_id)})
@@ -193,8 +195,8 @@ def run(app):
     # 5. the story: real numbers, no fake 0%
     # ------------------------------------------------------------------
     page = indiv_bc.get('/dashboard').get_data(as_text=True)
-    check('5 the story names the barangay and the survival',
-          'in Bacag, Villasis' in page and 'Survival is' in page)
+    check('5 the story names the organization and the survival',
+          'for Synthetic Peoples Organization' in page and 'Survival is' in page)
     check('5 a missing survival figure is never shown as 0%',
           '0%' not in page.split('Survival')[0])
 
@@ -204,11 +206,17 @@ def run(app):
                      longitude=120.62, elevation_m=40.0)
     db.session.add(empty)
     db.session.flush()
-    nobody = make_user('syn_empty_d', location_id=empty.location_id)
+    bare = Organization(organization_name='Synthetic Bare Org',
+                        organization_type='POs')
+    db.session.add(bare)
+    db.session.flush()
+    nobody = make_user('syn_empty_d', location_id=empty.location_id,
+                       org_id=bare.organization_id, org_role='member',
+                       org_status='active')
     db.session.commit()
     page = as_(nobody, 'syn_empty_d').get('/dashboard').get_data(as_text=True)
-    check('5 a barangay with no sites says so',
-          'No reforestation sites in' in page)
+    check('5 an organization with no sites says so',
+          'No reforestation sites for Synthetic Bare Org' in page)
 
     # ------------------------------------------------------------------
     # 6. the leader's gauge and table
@@ -260,9 +268,9 @@ def run(app):
     # ------------------------------------------------------------------
     # 8-9. the tour: versions
     # ------------------------------------------------------------------
-    fresh = make_user('syn_fresh_tour_d', location_id=bacag_id)
-    old = make_user('syn_old_tour_d', location_id=bacag_id)
-    current = make_user('syn_current_tour_d', location_id=bacag_id)
+    fresh = make_user('syn_fresh_tour_d', location_id=bacag_id, **active)
+    old = make_user('syn_old_tour_d', location_id=bacag_id, **active)
+    current = make_user('syn_current_tour_d', location_id=bacag_id, **active)
     db.session.commit()
     from datetime import datetime as _dt
     db.session.remove()
@@ -292,7 +300,7 @@ def run(app):
           db.session.get(User, old).tour_version == TOUR_VERSION == 3)
 
     run_profile(app, as_, indiv, leader)
-    run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id)
+    run_tour_branches(app, as_, s, loner, waiting, leader, org_id, bacag_id)
     run_faq(app, as_, s, indiv, leader, org_id)
     run_user_management(app, as_, s, org_id)
 
@@ -318,7 +326,10 @@ def run_user_management(app, as_, s, org_id):
                      org_status='pending')
     db.session.commit()
     c = as_(bad, 'syn_um_bad_leader', 'normal_user', 'Urdaneta City')
-    plain = as_(pend, 'syn_um_pending', 'normal_user', None)
+    ok = make_user('syn_um_member', org_id=org_id, org_role='member',
+                   org_status='active')
+    db.session.commit()
+    plain = as_(ok, 'syn_um_member', 'normal_user', None)
     check('11 a User with a CENRO cannot open Review Requests',
           c.get('/admin/requests').status_code != 200)
     check('11 a User with a CENRO cannot open the Organizations list',
@@ -366,7 +377,7 @@ def run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id):
                        org_status='active', location_id=bacag_id)
     db.session.commit()
     who = {
-        'Individual': (as_(indiv, 'syn_indiv_d'), 'You are an Individual'),
+        'Individual': (as_(indiv, 'syn_loner_d'), 'You are an Individual'),
         'Pending Member': (as_(waiting, 'syn_waiting_d'), 'Pending Member'),
         'Partner Org Member': (as_(member, 'syn_tour_member_d'), 'Partner Org Member of'),
         'Partner Org Leader': (as_(leader, 'syn_leader_d'), 'Partner Org Leader of'),
@@ -380,7 +391,7 @@ def run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id):
                                      'superadmin', None), 'System Administrator'),
     }
     for label, (client, words) in who.items():
-        page = client.get('/dashboard').get_data(as_text=True)
+        page = client.get('/dashboard', follow_redirects=True).get_data(as_text=True)
         steps = tour_steps(page)
         new = tour_steps(page, 'NEW_STEPS')
         check(f'12 {label}: own tour branch, at most 6 steps',

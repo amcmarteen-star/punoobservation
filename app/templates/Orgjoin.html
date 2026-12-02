@@ -67,7 +67,7 @@
         {% if session.user_id %}
         <a class="oj-link" href="{{ url_for('dashboard.index') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-          Back to the dashboard
+          {{ 'Back to My Organization' if needs_org else 'Back to the dashboard' }}
         </a>
         {% else %}
         <a class="oj-link" href="{{ url_for('auth.register') }}">
@@ -89,7 +89,7 @@
         {% endif %}
       </div>
     {% else %}
-      <p>Your leader will review your request. You can use the system while you wait.</p>
+      <p>The organization reviews your request. You will be notified.</p>
       <div class="oj-actions">
         <form method="POST" action="{{ url_for('organization.join_request', token=org.join_token) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -179,9 +179,9 @@ def run(app):
     check('1 no joining while an application is open',
           user(a).organization_id is None
           and 'open application' in ca.get('/join/syn-rg-token').get_data(as_text=True))
-    ca.post('/requests', data={'municipality': 'Villasis'})
+    page = ca.get('/requests', follow_redirects=True).get_data(as_text=True)
     check('1 the applicant still cannot request sites',
-          'Register an organization' in ca.get('/requests').get_data(as_text=True))
+          'Your application' in page and 'New Hope Group' in page)
 
     # ---- 2
     check('2 punctuation and "Inc." do not make a new name',
@@ -225,7 +225,7 @@ def run(app):
                       ('a stranger', d), ('the applicant', a)):
         r = decide(client(app, uid), rid, 'approve')
         check(f'3 {name} cannot approve',
-              r.status_code == 403 and latest(a).status == 'Pending')
+              r.status_code in (302, 403) and latest(a).status == 'Pending')
     page = client(app, other).get('/org/organizations').get_data(as_text=True)
     check('3 another CENRO does not see it in its list', 'New Hope Group' not in page)
     page = admin.get('/org/organizations').get_data(as_text=True)

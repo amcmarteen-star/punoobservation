@@ -7,13 +7,17 @@ their account, not from the URL.
 The rules are in app/utils/organization.py.
 """
 
+import re
+
 from flask import (
     Blueprint, render_template, request, redirect, url_for, session, flash,
     abort,
 )
 
 from app.extensions import db
-from app.models import Notification, Organization, Request, User
+from app.models import (
+    Notification, Organization, OrganizationRegistration, Request, User,
+)
 from app.services.notify import active_leader_ids, notify
 from app.services.org_registration import (
     match_reason, open_registration, pending_for,
@@ -30,7 +34,7 @@ from app.utils.decorators import login_required
 from app.utils.organization import (
     can_act_on, can_appoint_leaders, can_approve, can_view,
     clear_membership, ensure_join_token, find_org_by_token,
-    is_active_leader_of, is_last_active_leader, is_provincial,
+    has_active_leader, needs_organization, is_active_leader_of, is_last_active_leader, is_provincial,
     new_join_token,
 )
 
@@ -91,6 +95,45 @@ def _members_url(org):
 # ----------------------------------------------------------------------
 # Joining
 # ----------------------------------------------------------------------
+
+@org_bp.route('/my-organization')
+@login_required
+def no_org():
+    """Where a partner account without an active membership lands: join,
+    register, or see what it is waiting for."""
+    user = _current_user()
+    if not needs_organization(user):
+        return redirect(url_for('dashboard.index'))
+    org = (db.session.get(Organization, user.organization_id)
+           if user.organization_id else None)
+    application = open_registration(user)
+    last = (OrganizationRegistration.query
+            .filter_by(applicant_id=user.user_id)
+            .order_by(OrganizationRegistration.registration_id.desc())
+            .first())
+    return render_template(
+        'Orgnone.html', active_page='my_org',
+        has_leader=has_active_leader(org) if org else False,
+        application=application,
+        # an approved one is over: they have since left that organization
+        last_application=(last if last and last.status != 'Approved'
+                          else None),
+        old_requests=(Request.query.filter_by(user_id=user.user_id)
+                      .order_by(Request.date_submitted.desc()).all()),
+    )
+
+
+@org_bp.route('/my-organization/invite', methods=['POST'])
+@login_required
+def open_invite():
+    """A pasted invite link, or only its last part."""
+    text = (request.form.get('invite_link') or '').strip()
+    match = re.search(r'(?:/join/|^)([A-Za-z0-9_-]+)/?(?:[?#].*)?$', text)
+    if not match:
+        flash(INVALID_LINK, "danger")
+        return redirect(url_for('organization.no_org'))
+    return redirect(url_for('organization.join_page', token=match.group(1)))
+
 
 @org_bp.route('/join/<token>')
 def join_page(token):
@@ -164,6 +207,15 @@ def leave_org():
 
     org = db.session.get(Organization, user.organization_id)
     name = org.organization_name if org else "the organization"
+    if user.org_status == 'pending':
+        # they were never a member: take back the request to join
+        clear_membership(user)
+        log_action('cancel_join_request', 'users', user.user_id,
+                   f"Cancelled the request to join {name}")
+        db.session.commit()
+        flash(f"Your request to join {name} was cancelled.", "success")
+        return redirect(url_for('organization.no_org'))
+
     withdrawn = withdraw_org_requests(user, org, removed=False)
     clear_membership(user)
     log_action('leave_org', 'users', user.user_id, f"Left {name}")
@@ -171,7 +223,7 @@ def leave_org():
     flash(f"You have left {name}."
           + (f" {len(withdrawn)} pending request(s) were withdrawn."
              if withdrawn else ""), "success")
-    return redirect(url_for('dashboard.my_account'))
+    return redirect(url_for('organization.no_org'))
 
 
 def org_requests_to_withdraw(user):
