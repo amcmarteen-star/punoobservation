@@ -1,33 +1,29 @@
+{% from 'partials/_application_pill.html' import application_pill %}
 {% extends "Base.html" %}
 {% block title %}My Organization - PuNoObservation{% endblock %}
+{% block content_class %}page-content-wide{% endblock %}
 
 {% block extra_head %}
-<style>
-  .on-body { padding: 1.25rem; }
-  .on-body p { margin: 0 0 0.75rem; color: var(--text-body); }
-  .on-body a.um-btn-confirm, .on-body a.um-btn-cancel { display: inline-block; text-decoration: none; }
-  .on-body form { margin: 0; }
-  .on-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.25rem; align-items: start; }
-  .on-grid .um-panel { margin: 0; }
-  .on-grid .um-field { margin: 0 0 0.9rem; }
-  .on-grid + .um-panel { margin-top: 1.25rem; }
-  .on-req { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-  .on-req:first-of-type { border-top: none; }
-  .on-req span { color: var(--text-2); font-size: 0.85rem; }
-</style>
+{% include 'partials/_request_page_styles.html' %}
+{% include 'partials/_submitted_styles.html' %}
+{% include 'partials/_status_pill_styles.html' %}
 {% endblock %}
 
 {% block content %}
+{% set org_icon %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>{% endset %}
+
 {% macro application_card(reg, heading) %}
 <div class="um-panel">
-  <div class="um-panel-head"><h3>{{ heading }}</h3></div>
-  <div class="on-body">
-    <p><strong>{{ reg.organization_name }}</strong><br>{{ reg.status|registration_label }}</p>
-    {% if reg.review_note %}<p><strong>Note from the CENRO:</strong> {{ reg.review_note }}</p>{% endif %}
-    <a class="{{ 'um-btn-confirm' if reg.status in ('Pending', 'Returned') else 'um-btn-cancel' }}"
-       href="{{ url_for('registration.detail', registration_id=reg.registration_id) }}">
-      {{ 'Change and send again' if reg.status == 'Returned' else 'Open my application' }}
-    </a>
+  <div class="um-panel-head">{{ org_icon }}<h3>{{ heading }}</h3></div>
+  <div class="rm-title-row">
+    <strong>{{ reg.organization_name }}</strong>
+    {{ application_pill(reg.status) }}
+  </div>
+  <p class="rm-meta">{{ reg.status|registration_meaning }} &middot; Sent {{ (reg.resubmitted_at or reg.submitted_at)|datetime_ph }}</p>
+  {% if reg.review_note %}<p class="rm-meta"><strong>Note from the CENRO:</strong> {{ reg.review_note }}</p>{% endif %}
+  <div class="rm-actions">
+    <a class="rm-btn {% if reg.status in ('Pending', 'Returned') %}rm-btn-primary{% endif %}"
+       href="{{ url_for('registration.detail', registration_id=reg.registration_id) }}">Open my application</a>
   </div>
 </div>
 {% endmacro %}
@@ -45,61 +41,62 @@
 
 {% if my_org %}
 <div class="um-panel">
-  <div class="um-panel-head"><h3>{{ my_org.organization_name }}</h3></div>
-  <div class="on-body">
-    {% if has_leader %}
-    <p>Its leader reviews your request. You will be notified.</p>
-    {% else %}
-    <p>This organization has no leader yet, so your CENRO reviews your request. You will be notified.</p>
-    <p>Are you its leader? Cancel this request, then register the organization and say it is yours.</p>
-    {% endif %}
-    <form method="POST" action="{{ url_for('organization.leave_org') }}"
-          onsubmit="return confirm('Cancel your request to join?');">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="um-btn-cancel">Cancel my request to join</button>
-    </form>
-  </div>
+  <div class="um-panel-head">{{ org_icon }}<h3>{{ my_org.organization_name }}</h3></div>
+  {% if has_leader %}
+  <p class="rm-meta">Its leader reviews your request. You will be notified.</p>
+  {% else %}
+  <p class="rm-meta">This organization has no leader yet, so your CENRO reviews your request. You will be notified.</p>
+  <p class="rm-meta">Are you its leader? Cancel this request, then register the organization and say it is yours.</p>
+  {% endif %}
+  <form class="rm-actions" method="POST" action="{{ url_for('organization.leave_org') }}"
+        onsubmit="return confirm('Cancel your request to join?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="rm-btn rm-btn-danger">Cancel my request to join</button>
+  </form>
 </div>
 {% elif application %}
 {{ application_card(application, 'Your application') }}
 {% else %}
-<div class="on-grid">
-  <div class="um-panel">
-    <div class="um-panel-head"><h3>Join with an invite link</h3></div>
-    <form method="POST" action="{{ url_for('organization.open_invite') }}" class="on-body">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <p>Ask your organization's leader for the link.</p>
-      <div class="um-field">
-        <label for="invite_link">Invite link</label>
-        <input type="text" name="invite_link" id="invite_link" required autocomplete="off" placeholder="Paste the link here">
-      </div>
-      <button type="submit" class="um-btn-confirm">Open the link</button>
-    </form>
+<div class="um-panel">
+  <div class="um-panel-head">{{ org_icon }}<h3>Register an organization</h3></div>
+  <p class="rm-meta">For leaders. Your organization may already be recorded: you can say it is yours. Your CENRO checks your proof of registration.</p>
+  <div class="rm-actions">
+    <a class="rm-btn rm-btn-primary" href="{{ url_for('registration.register') }}">Register an organization</a>
   </div>
-  <div class="um-panel">
-    <div class="um-panel-head"><h3>Register an organization</h3></div>
-    <div class="on-body">
-      <p>For leaders. Your organization may already be recorded: you can say it is yours.</p>
-      <p>Your CENRO checks your proof of registration.</p>
-      <a class="um-btn-confirm" href="{{ url_for('registration.register') }}">Register an organization</a>
-    </div>
-  </div>
-  {% if last_application %}{{ application_card(last_application, 'Your last application') }}{% endif %}
 </div>
+<div class="um-panel">
+  <div class="um-panel-head">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    <h3>Join with an invite link</h3>
+  </div>
+  <form method="POST" action="{{ url_for('organization.open_invite') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="um-field">
+      <label for="invite_link">Invite link <span class="um-req">*</span></label>
+      <input type="text" name="invite_link" id="invite_link" required autocomplete="off" placeholder="Paste the link here">
+      <p class="um-field-hint">Ask your organization's leader for it.</p>
+    </div>
+    <div class="rm-actions"><button type="submit" class="rm-btn">Open the link</button></div>
+  </form>
+</div>
+{% if last_application %}{{ application_card(last_application, 'Your last application') }}{% endif %}
 {% endif %}
 
 {% if old_requests %}
-<div class="um-panel">
-  <div class="um-panel-head"><h3>Your past requests</h3></div>
-  <div class="on-body">
-    <p>You can read these. You cannot change them.</p>
+<section class="rs-card" aria-labelledby="on-past-title">
+  <h3 id="on-past-title">Your past requests</h3>
+  <p class="rm-meta">You can read these. You cannot change them.</p>
+  <dl class="rs-fields rm-actions">
     {% for r in old_requests %}
-    <div class="on-req">
-      <a href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}">Request #{{ r.request_id }}: {{ r.request_type }}{% if r.location %}, {{ r.location.barangay }}, {{ r.location.municipality }}{% endif %}</a>
-      <span>{{ r.status|request_label }} &middot; {{ r.date_submitted|date_ph }}</span>
+    <div class="rs-field is-wide">
+      <dt>{{ r.date_submitted|date_ph }}</dt>
+      <dd class="rm-title-row">
+        <a href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}">Request #{{ r.request_id }}: {{ r.request_type }}{% if r.location %}, {{ r.location.barangay }}, {{ r.location.municipality }}{% endif %}</a>
+        <span class="status-pill status-{{ r.status|lower|replace(' ', '-') }}">{{ r.status|request_label }}</span>
+      </dd>
     </div>
     {% endfor %}
-  </div>
-</div>
+  </dl>
+</section>
 {% endif %}
 {% endblock %}

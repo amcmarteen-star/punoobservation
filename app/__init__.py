@@ -47,9 +47,9 @@ def create_app():
     from app.utils.jurisdiction import area_label
     from app.services.request_stage import request_label
     app.jinja_env.filters['request_label'] = request_label
-    from app.services.org_registration import LABELS, proof_label
-    app.jinja_env.filters['registration_label'] = (
-        lambda status: LABELS.get(status, status))
+    from app.services.org_registration import MEANING, proof_label
+    app.jinja_env.filters['registration_meaning'] = (
+        lambda status: MEANING.get(status, status))
     app.jinja_env.filters['proof_label'] = proof_label
     from app.services.notification_links import notification_url
     app.jinja_env.globals['notification_url'] = notification_url

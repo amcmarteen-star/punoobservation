@@ -2,44 +2,8 @@
 {% extends "Base.html" %} {% block title %}Request Reforestation Site -
 PuNoObservation{% endblock %} {% block content_class %}page-content-wide{%
 endblock %} {% set active_page = 'requests' %} {% block extra_head %}
+{% include 'partials/_status_pill_styles.html' %}
 <style>
-  .status-pill {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .status-submitted {
-    background: var(--info-bg);
-    color: var(--info-strong);
-  }
-  .status-under-review {
-    background: var(--warn-bg);
-    color: var(--warn-strong);
-  }
-  .status-pending-org-approval {
-    background: var(--info-bg);
-    color: var(--info-strong);
-  }
-  .status-returned {
-    background: var(--warn-bg);
-    color: var(--warn-strong);
-  }
-  .status-approved {
-    background: var(--ok-bg);
-    color: #15803d;
-  }
-  .status-rejected {
-    background: var(--danger-bg);
-    color: var(--danger-strong);
-  }
-  .status-cancelled {
-    background: var(--surface-2);
-    color: var(--text-2);
-  }
-
   .review-note {
     font-size: 0.75rem;
     color: var(--text-body);

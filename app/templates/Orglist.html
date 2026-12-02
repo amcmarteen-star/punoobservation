@@ -2,7 +2,9 @@
 {% block title %}Organizations - PuNoObservation{% endblock %}
 {% block content_class %}page-content-wide{% endblock %}
 
+{% from 'partials/_application_pill.html' import application_pill %}
 {% block extra_head %}
+{% include 'partials/_status_pill_styles.html' %}
 <style>
   .ol-head {
     flex-wrap: wrap;
@@ -126,9 +128,10 @@
 
   .ol-app {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 0.75rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--line);
+    gap: 0.75rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line);
   }
-  .ol-app > div { min-width: 0; overflow-wrap: anywhere; }
+  .ol-app:last-child { border-bottom: none; padding-bottom: 0; }
+  .ol-app > div { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 
   .ol-none {
     padding: 1.5rem 0.5rem;
@@ -220,6 +223,7 @@
 {% if applications is not none %}
 <div class="um-panel" id="pending">
   <div class="um-panel-head ol-head">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
     <h3>Pending organizations</h3>
     <span class="ol-count">{{ applications|length }}</span>
   </div>
@@ -232,8 +236,8 @@
       <span class="ol-type"><strong>Claims existing organization: {{ a.claimed_organization.organization_name }}</strong>
         ({{ match_reason(a.organization_name, a.claimed_organization.organization_name) or 'Chosen by the applicant' }})</span>
       {% endif %}
-      <span class="ol-type">{{ a.status|registration_label }}</span>
     </div>
+    {{ application_pill(a.status) }}
     <a class="ol-open" href="{{ url_for('registration.detail', registration_id=a.registration_id) }}">{{ 'Review' if a.status == 'Pending' else 'Open' }}</a>
   </div>
   {% else %}

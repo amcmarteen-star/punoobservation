@@ -1,0 +1,107 @@
+{# The look of a request page: back link, header, chips, buttons. Used by
+   Requestmember.html and the organization application pages. #}
+<style>
+  .rm-back {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    font-size: 0.82rem; font-weight: 600; color: var(--text-2); text-decoration: none;
+  }
+  .rm-back:hover { color: var(--brand-text); }
+  .rm-back svg { width: 1rem; height: 1rem; }
+
+  .rm-head { margin: 0.75rem 0 1.5rem; }
+  .rm-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .rm-title-row h2 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-heading); }
+  .rm-meta { margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--text-2); }
+  .rm-meta strong { color: var(--text-heading); font-weight: 600; }
+  .rm-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+  .rm-chip {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface-1); font-size: 0.8rem; font-weight: 600; color: var(--text-body);
+  }
+  .rm-chip svg { width: 0.95rem; height: 0.95rem; color: var(--brand-text); }
+
+  .rm-status {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.25rem 0.7rem; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+    background: var(--info-bg); color: var(--info-strong);
+  }
+  .rm-status::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
+  .rm-status.st-returned, .rm-status.st-under-review { background: var(--warn-bg); color: var(--warn-strong); }
+  .rm-status.st-approved { background: var(--ok-bg); color: var(--ok-text); }
+  .rm-status.st-rejected { background: var(--danger-bg); color: var(--danger-strong); }
+
+  .rm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); gap: 1.25rem; align-items: start; }
+  .rm-card {
+    padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface-1); box-shadow: var(--sh-sm); min-width: 0;
+  }
+  .rm-card-head { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1rem; }
+  .rm-card-icon {
+    flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
+    border-radius: 10px; background: var(--ok-bg); color: var(--brand-text);
+  }
+  .rm-card-icon svg { width: 1.05rem; height: 1.05rem; }
+  .rm-card-head h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-heading); }
+  .rm-card .req-stepper { margin: 0; }
+  .rm-main { min-width: 0; }
+
+  .rm-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin: 0; }
+  .rm-field { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+  .rm-field.is-wide { grid-column: 1 / -1; }
+  .rm-field dt { margin: 0 0 0.2rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .rm-field dd { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--text-heading); overflow-wrap: anywhere; }
+  .rm-field dd.is-empty { font-weight: 500; color: var(--text-3); font-style: italic; }
+  .rm-field dd.is-text { font-weight: 500; line-height: 1.6; color: var(--text-body); white-space: pre-line; }
+
+  .rm-docs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .rm-doc {
+    display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
+    padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface-1); font-size: 0.82rem; font-weight: 600;
+    color: var(--brand-text); text-decoration: none; overflow-wrap: anywhere;
+  }
+  .rm-doc:hover { border-color: var(--ok-solid); background: var(--ok-bg); }
+  .rm-doc svg { flex: none; width: 0.95rem; height: 0.95rem; }
+
+  .rm-actions { margin-top: 1rem; }
+  .rm-org-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .rm-decide { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+  .rm-decide > form { margin: 0; }
+  .rm-choice > summary { list-style: none; }
+  .rm-choice > summary::-webkit-details-marker { display: none; }
+  .rm-choice[open] { flex-basis: 100%; }
+  .rm-choice[open] > summary { box-shadow: inset 0 0 0 2px currentColor; }
+  .rm-choice form { display: grid; gap: 0.4rem; margin-top: 0.6rem; max-width: 36rem; }
+  .rm-choice label { font-size: 0.85rem; font-weight: 600; color: var(--text-heading); }
+  .rm-choice textarea { width: 100%; }
+  button.rm-btn { font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+  .rm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+    padding: 0.6rem 1rem; border: 1px solid var(--line-strong); border-radius: 9px;
+    background: var(--surface-1); color: var(--brand-text);
+    font-size: 0.86rem; font-weight: 600; text-decoration: none;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .rm-btn:hover { border-color: var(--ok-solid); background: var(--ok-bg); color: var(--brand-text); }
+  .rm-btn svg { width: 1rem; height: 1rem; }
+  /* after .rm-btn, or its plain colours win */
+  .rm-btn-primary { background: var(--brand-solid); border-color: transparent; color: #fff; cursor: pointer; }
+  .rm-btn-primary:hover { background: var(--ok-solid); color: #fff; }
+  .rm-btn-danger { border-color: var(--danger-solid); color: var(--danger-strong); cursor: pointer; }
+  .rm-btn-danger:hover { background: var(--danger-bg); color: var(--danger-strong); }
+
+  @media (max-width: 1100px) {
+    .rm-grid { grid-template-columns: 1fr; }
+    /* One column: where the request is now matters most, so it goes first. */
+    .rm-grid > .rm-steps-card { order: -1; }
+  }
+  @media (max-width: 640px) {
+    .rm-fields { grid-template-columns: 1fr; }
+    .rm-card { padding: 1.05rem; }
+    .rm-title-row h2 { font-size: 1.45rem; }
+    .rm-btn { width: 100%; min-height: 44px; }
+    .rm-decide > form, .rm-choice { width: 100%; }
+  }
+</style>

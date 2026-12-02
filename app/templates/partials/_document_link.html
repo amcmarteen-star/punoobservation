@@ -1,0 +1,28 @@
+{# One uploaded document. Images: a thumbnail that opens the photo preview's
+   lightbox. PDFs: the browser's own viewer, in a new tab. Anything else: a
+   download. doc_url is a route that checks who may open it. The look is in
+   _submitted_styles.html. #}
+{% macro document_link(doc_url, a) %}
+        {% set name = a.original_name or 'document' %}
+        {% set mime = a.mime_type or '' %}
+        {% if mime.startswith('image/') %}
+        <span class="rs-doc rs-doc-img">
+          <button type="button" class="rs-doc-thumb" data-pp-open="{{ doc_url }}" data-pp-name="{{ name }}"
+                  aria-label="View {{ name }} larger">
+            <img src="{{ doc_url }}" alt="" loading="lazy">
+          </button>
+          <a href="{{ doc_url }}" target="_blank" rel="noopener">{{ name }}</a>
+        </span>
+        {% elif mime == 'application/pdf' %}
+        <a class="rs-doc" href="{{ doc_url }}" target="_blank" rel="noopener" aria-label="Open {{ name }} (PDF) in a new tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+          <span>{{ name }}</span><span class="rs-doc-type">PDF</span>
+        </a>
+        {% else %}
+        {% set ext = (name.rsplit('.', 1)[-1] if '.' in name else 'file')|upper %}
+        <a class="rs-doc" href="{{ doc_url }}?download=1" aria-label="Download {{ name }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span>{{ name }}</span><span class="rs-doc-type">{{ ext }}</span>
+        </a>
+        {% endif %}
+{% endmacro %}

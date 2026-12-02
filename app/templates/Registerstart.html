@@ -63,12 +63,12 @@
                     <form method="POST" action="{{ url_for('auth.open_invite') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="lg-field">
-                            <label for="invite_link">Invite link</label>
+                            <label for="invite_link">Invite link *</label>
                             <div class="lg-input">
                                 <input type="text" id="invite_link" name="invite_link" placeholder="Paste the link here" autocomplete="off" required>
                             </div>
                         </div>
-                        <button type="submit" class="lg-submit">Open the link</button>
+                        <button type="submit" class="lg-step-back">Open the link</button>
                     </form>
                 </section>
 

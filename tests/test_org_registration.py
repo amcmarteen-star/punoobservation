@@ -145,6 +145,13 @@ def run(app):
     for data in bad:
         send(ca, data)
     check('1 bad forms save nothing', Reg.query.count() == 0)
+    page = send(ca, form('New Hope Group', contact_number='123',
+                         municipality='Manila')).get_data(as_text=True)
+    check('1 each problem is shown at its own field',
+          'id="contact_number-error"' in page and 'id="municipality-error"' in page
+          and page.count('aria-invalid="true"') == 3      # and the proof, sent again
+          and 'id="contact_name-error"' not in page
+          and 'Choose your files again' in page)
 
     before = Organization.query.count()
     send(ca, form('New Hope Group', proof_type='Other',
@@ -200,7 +207,8 @@ def run(app):
     r = send(cb, form('Kalikasan Women'))
     check('2 a similar name needs an answer',
           latest(b) is None and
-          'Is one of these your organization?' in r.get_data(as_text=True))
+          'Is one of these your organization?' in r.get_data(as_text=True)
+          and 'Say if it is yours' in r.get_data(as_text=True))
     send(cb, form('Baybayin Cooperative', claim=str(far)))
     check('2 a claim must be in the organization\'s own CENRO', latest(b) is None)
     js = cb.get('/org/register/check?name=Larawan+Growers').get_json()

@@ -76,10 +76,11 @@ def _read_form():
     return {k: (request.form.get(k) or '').strip() for k in FIELDS}
 
 
-def _form_page(form, reg=None):
+def _form_page(form, reg=None, errors=None):
     name = form['organization_name']
     return render_template(
         'Orgregister.html', active_page='my_org', form=form, reg=reg,
+        errors=errors or {},
         org_types=ORG_TYPES, proof_types=PROOF_TYPES,
         municipalities=municipalities(), recorded_names=recorded_names(),
         check=_check(name) if name else None)
@@ -100,42 +101,43 @@ def _check(name):
 
 
 def _problems(form):
-    """(values to save, problems). The CENRO comes from the municipality."""
-    errors = []
+    """(values to save, {field: problem}). The CENRO comes from the
+    municipality."""
+    errors = {}
     name = re.sub(r'\s+', ' ', form['organization_name'])
     if len(name) < 3 or len(name) > 150 or not re.search(r'[^\W\d_]', name):
-        errors.append("Enter the organization's name, 3 to 150 characters.")
+        errors['organization_name'] = ("Enter the organization's name, 3 to "
+                                       "150 characters.")
     if form['organization_type'] not in ORG_TYPES:
-        errors.append("Choose the type of organization.")
+        errors['organization_type'] = "Choose the type of organization."
 
     cenro = None
     if form['municipality'] in municipalities():
         cenro = cenro_for_municipality(form['municipality'])
     else:
-        errors.append("Choose the municipality.")
+        errors['municipality'] = "Choose the municipality."
 
     if not form['contact_name'] or len(form['contact_name']) > FULL_NAME_MAX:
-        errors.append("Enter the contact person's name.")
+        errors['contact_name'] = "Enter the contact person's name."
     number = normalize_ph_mobile(form['contact_number'])
     if not number:
-        errors.append("Enter a mobile number like 0917 123 4567.")
+        errors['contact_number'] = "Enter a mobile number like 0917 123 4567."
     email = form['contact_email']
     if email and (len(email) > 120
                   or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email)):
-        errors.append("Enter a valid contact email, or leave it empty.")
+        errors['contact_email'] = "Enter a valid email, or leave it empty."
 
     if form['proof_type'] not in PROOF_TYPES:
-        errors.append("Choose the type of proof.")
+        errors['proof_type'] = "Choose the type of proof."
     other = form['proof_other'] if form['proof_type'] == 'Other' else ''
     if form['proof_type'] == 'Other' and not 0 < len(other) <= 100:
-        errors.append("Say what the other proof is, in 100 characters or "
-                      "fewer.")
+        errors['proof_other'] = "Say what it is, in 100 characters or fewer."
 
     claimed = None
-    if not errors:
+    if 'organization_name' not in errors and cenro:
         claimed, problem = resolve_claim(name, cenro, form['claim'])
         if problem:
-            errors.append(problem)
+            errors['organization_name'] = problem
     return {
         'organization_name': name,
         'organization_type': form['organization_type'],
@@ -218,11 +220,13 @@ def register():
     values, errors = _problems(form)
     files, problem = _files(required=True)
     if problem:
-        errors.append(problem)
+        errors['proof'] = problem
+    elif errors and files:
+        # a browser never sends chosen files back to the form
+        errors['proof'] = "Choose your files again."
     if errors:
-        for e in errors:
-            flash(e, "danger")
-        return _form_page(form)
+        flash("Please fix the fields marked below.", "danger")
+        return _form_page(form, errors=errors)
 
     paths = []
     try:
@@ -285,11 +289,13 @@ def edit(registration_id):
     values, errors = _problems(form)
     files, problem = _files(required=not reg.documents)
     if problem:
-        errors.append(problem)
+        errors['proof'] = problem
+    elif errors and files:
+        # a browser never sends chosen files back to the form
+        errors['proof'] = "Choose your files again."
     if errors:
-        for e in errors:
-            flash(e, "danger")
-        return _form_page(form, reg)
+        flash("Please fix the fields marked below.", "danger")
+        return _form_page(form, reg, errors)
 
     paths = []
     try:

@@ -14,16 +14,24 @@ NEEDS (not in requirements.txt):
 
 RUN FROM THE PROJECT ROOT:
     python -m scripts.tools.screenshot_audit
+    python -m scripts.tools.screenshot_audit --org --sizes 360,1366 --dark
 
-OUTPUT: audit_screens/  (gitignored)
+    --org     only the organization pages: join or register, the form, the
+              application, My Organization, Pending organizations, review
+    --sizes   only these widths
+    --dark    each page in the dark theme too (files end in _dark)
+
+OUTPUT: audit_screens/  (gitignored); audit_screens/org/ with --org
     <role>_<page>_<WxH>.png        what fits on the screen
     <role>_<page>_<WxH>_full.png   the whole page
     <role>_modal_<id>_<WxH>.png    a dialog, opened by the script
     findings.json                  the measurements
 """
 
+import argparse
 import json
 import os
+import re
 import sys
 import threading
 
@@ -36,7 +44,10 @@ import test_publish_boundary as base                     # noqa: E402
 from app import create_app                               # noqa: E402
 from app.extensions import db                            # noqa: E402
 from datetime import datetime                            # noqa: E402
-from app.models import Request, Site, User, VisitAssignment  # noqa: E402
+from app.models import (                                 # noqa: E402
+    Organization, OrganizationRegistration, OrganizationRegistrationDocument,
+    Request, Site, User, VisitAssignment,
+)
 from app.routes.visits import VISIT_TYPES                # noqa: E402
 from app.utils.tour import TOUR_VERSION                  # noqa: E402
 
@@ -184,22 +195,129 @@ def pages(site_id):
     }
 
 
+def seed_org(app):
+    """People and applications for the organization pages. Returns the
+    pages to open, like pages()."""
+    with app.app_context():
+        org_id = Site.query.first().organization_id
+        recorded = Organization(
+            organization_name='Samahang Magsasaka ng Upper Bacag Watershed '
+                              'Development Association,Inc.',
+            organization_type='Partner/Contractor', cenro='Urdaneta City')
+        db.session.add(recorded)
+        db.session.flush()
+
+        def person(name, **extra):
+            u = User(username=name, email_address=f'{name}@synthetic.test',
+                     role='normal_user', email_verified=True,
+                     must_change_password=False, full_name='Maria Santos',
+                     contact_number='09171234567', **extra)
+            u.set_password(PASSWORD)
+            db.session.add(u)
+            db.session.flush()
+            return u.user_id
+
+        def application(name, status, note=None, claim=None):
+            reg = OrganizationRegistration(
+                applicant_id=person(name), status=status, review_note=note,
+                organization_name='Samahang Magsasaka ng Upper Bacag Watershed'
+                if claim else f'Synthetic Growers {status}',
+                organization_type='Association', municipality='Villasis',
+                cenro='Urdaneta City', contact_name='Maria Santos',
+                contact_number='09171234567',
+                contact_email=f'{name}@synthetic.test', proof_type='Other',
+                proof_other='Barangay certificate of recognition',
+                claimed_organization_id=claim)
+            # the file itself is not needed for the page
+            reg.documents.append(OrganizationRegistrationDocument(
+                file_url='uploads/registrations/none.pdf',
+                original_name='certificate-of-registration-2026-signed.pdf',
+                mime_type='application/pdf'))
+            db.session.add(reg)
+            db.session.flush()
+            return f'/org/registrations/{reg.registration_id}'
+
+        person('syn_org_none')
+        person('syn_org_waiting', organization_id=org_id, org_role='member',
+               org_status='pending')
+        pending = application('syn_org_pending', 'Pending',
+                              claim=recorded.organization_id)
+        # looks like the first one, so its review page shows the warnings
+        rival = application('syn_org_rival', 'Pending',
+                            claim=recorded.organization_id)
+        returned = application('syn_org_returned', 'Returned',
+                               'The certificate is expired. Send the new one.')
+        rejected = application('syn_org_rejected', 'Rejected',
+                               'The proof is for another organization.')
+        withdrawn = application('syn_org_withdrawn', 'Withdrawn')
+        # approval is blocked: the applicant joined an organization
+        blocked = application('syn_org_blocked', 'Pending')
+        User.query.filter_by(username='syn_org_blocked').update(
+            {'organization_id': org_id, 'org_role': 'member',
+             'org_status': 'active'})
+        User.query.update({User.tour_version: TOUR_VERSION,
+                           User.tour_completed_at: datetime.now()})
+        db.session.commit()
+    home = '/my-organization'
+    return {
+        'public': (None, ['/register', '/register?purpose=organization']),
+        'none': ('syn_org_none', [home, '/org/register', ERRORS]),
+        'waiting': ('syn_org_waiting', [home]),
+        'pending': ('syn_org_pending', [home, pending]),
+        'returned': ('syn_org_returned', [home, returned, returned + '/edit']),
+        'rejected': ('syn_org_rejected', [home, rejected]),
+        'withdrawn': ('syn_org_withdrawn', [home, withdrawn]),
+        'cenro': ('syn_cenro_urdaneta', ['/org/organizations', rival, blocked]),
+    }
+
+
+# The form after it was sent with mistakes: not a page of its own.
+ERRORS = '/org/register#errors'
+
+
+def fill_with_errors(page):
+    """Send the organization form with mistakes, and one chosen file."""
+    page.fill('#organization_name', 'Samahang Magsasaka ng Upper Bacag')
+    page.select_option('#municipality', 'Villasis')
+    page.fill('#contact_number', '123')
+    page.select_option('#proof_type', 'Other')
+    page.set_input_files('#proof', {'name': 'proof.pdf',
+                                    'mimeType': 'application/pdf',
+                                    'buffer': b'%PDF-1.4'})
+    page.evaluate("document.querySelector('#proof').form.noValidate = true")
+    page.click('button:has-text("Submit application")')
+    page.wait_for_load_state('networkidle')
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Screenshot the main pages.")
+    parser.add_argument('--org', action='store_true',
+                        help="only the organization pages")
+    parser.add_argument('--sizes', help="only these widths, e.g. 360,1366")
+    parser.add_argument('--dark', action='store_true',
+                        help="the dark theme too")
+    args = parser.parse_args()
+    widths = {int(w) for w in args.sizes.split(',')} if args.sizes else None
+    sizes = [x for x in SIZES if widths is None or x[0] in widths]
+    themes = ['light', 'dark'] if args.dark else ['light']
+    out = os.path.join(OUT, 'org') if args.org else OUT
+
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
 
     app = create_app()
     site_id = seed(app)
+    todo = seed_org(app) if args.org else pages(site_id)
     server = make_server('127.0.0.1', PORT, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base_url = f'http://127.0.0.1:{PORT}'
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(out, exist_ok=True)
     findings = []
 
     def shot(page, fname):
         """Two shots: what fits on screen, and the whole page (the window
         made as tall as the content, so the layout stays real)."""
-        page.screenshot(path=os.path.join(OUT, fname + '.png'))
+        page.screenshot(path=os.path.join(out, fname + '.png'))
         full_h = page.evaluate("() => { const m = document.querySelector('.main-area');"
                                " return m ? m.scrollHeight + m.getBoundingClientRect().top"
                                " : document.documentElement.scrollHeight }")
@@ -207,14 +325,16 @@ def main():
         if full_h > vp['height'] + 4:
             page.set_viewport_size({'width': vp['width'], 'height': min(int(full_h), 8000)})
             page.wait_for_timeout(300)
-            page.screenshot(path=os.path.join(OUT, fname + '_full.png'))
+            page.screenshot(path=os.path.join(out, fname + '_full.png'))
             page.set_viewport_size(vp)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        for role, (username, urls) in pages(site_id).items():
-            for w, h in SIZES:
+        for role, (username, urls) in todo.items():
+            for (w, h), theme in [(x, t) for x in sizes for t in themes]:
                 ctx = browser.new_context(viewport={'width': w, 'height': h})
+                if theme == 'dark':
+                    ctx.add_init_script("localStorage.setItem('pno-theme', 'dark')")
                 page = ctx.new_page()
                 if username:
                     page.goto(base_url + '/login')
@@ -222,30 +342,39 @@ def main():
                     page.fill('input[name=password]', PASSWORD)
                     page.press('input[name=password]', 'Enter')
                     page.wait_for_load_state('networkidle')
-                tag = f'{w}x{h}'
+                tag = f'{w}x{h}' + ('_dark' if theme == 'dark' else '')
                 for url in urls:
                     try:
-                        resp = page.goto(base_url + url, wait_until='networkidle', timeout=20000)
+                        resp = page.goto(base_url + url, wait_until='load', timeout=30000)
+                        try:
+                            page.wait_for_load_state('networkidle', timeout=8000)
+                        except Exception:
+                            pass        # a slow web font; the page is there
+                        if url == ERRORS:
+                            page.reload()
+                            fill_with_errors(page)
                         page.wait_for_timeout(500)
+                        # the way in is animated; wait for the end state
+                        page.evaluate("document.getAnimations().forEach(a => { try { a.finish() } catch (e) {} })")
                         data = page.evaluate(PROBE)
                         data.update(role=role, size=tag, url=url,
                                     status=resp.status if resp else None,
                                     final=page.url.replace(base_url, ''))
-                        fname = f"{role}_{url.strip('/').replace('/', '_') or 'home'}_{tag}"
+                        fname = f"{role}_{re.sub(r'[^A-Za-z0-9-]+', '_', url).strip('_') or 'home'}_{tag}"
                         shot(page, fname)
                         data['file'] = fname + '.png'
                     except Exception as exc:          # keep going
                         data = dict(role=role, size=tag, url=url, error=str(exc)[:200])
                     findings.append(data)
                     print(role, tag, url, data.get('status'), 'hscroll', data.get('hscroll'))
-                for url, opener, mid in MODALS.get(role, []):
+                for url, opener, mid in ([] if args.org else MODALS.get(role, [])):
                     try:
                         page.goto(base_url + url, wait_until='networkidle', timeout=20000)
                         page.evaluate(opener)
                         page.wait_for_timeout(500)
                         data = page.evaluate(MODAL_PROBE, mid)
                         fname = f'{role}_modal_{mid}_{tag}.png'
-                        page.screenshot(path=os.path.join(OUT, fname))
+                        page.screenshot(path=os.path.join(out, fname))
                         data.update(role=role, size=tag, url=url, modal=mid, file=fname)
                     except Exception as exc:
                         data = dict(role=role, size=tag, url=url, modal=mid, error=str(exc)[:200])
@@ -254,9 +383,9 @@ def main():
                 ctx.close()
         browser.close()
     server.shutdown()
-    with open(os.path.join(OUT, 'findings.json'), 'w', encoding='utf8') as f:
+    with open(os.path.join(out, 'findings.json'), 'w', encoding='utf8') as f:
         json.dump(findings, f, indent=1)
-    print('Saved to', OUT)
+    print('Saved to', out)
 
 
 if __name__ == '__main__':

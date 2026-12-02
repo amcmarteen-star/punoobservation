@@ -5,50 +5,8 @@
    Suitable species are not saved with the request: they are worked out
    again with the form's own rule (request_site.suitable_species), so they
    follow the current reference data. #}
-<style>
-  .rs-card {
-    padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: 14px;
-    background: var(--surface-1); box-shadow: var(--sh-sm); min-width: 0; margin-bottom: 1.25rem;
-  }
-  .rs-card h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; color: var(--text-heading); }
-  .rs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin: 0; }
-  .rs-field { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); min-width: 0; }
-  .rs-field.is-wide { grid-column: 1 / -1; }
-  .rs-field dt { margin: 0 0 0.2rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
-                 text-transform: uppercase; color: var(--text-2); }
-  .rs-field dd { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--text-heading); overflow-wrap: anywhere; }
-  .rs-field dd.is-empty { font-weight: 500; color: var(--text-3); font-style: italic; }
-  .rs-field dd.is-text { font-weight: 500; line-height: 1.6; color: var(--text-body); white-space: pre-line; }
-  .rs-species { margin: 0.25rem 0 0; padding-left: 1.3rem; font-weight: 600; }
-  .rs-species li { margin: 0.1rem 0; }
-  .rs-sci { font-weight: 400; color: var(--text-2); }
-  .rs-sub { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 500; color: var(--text-2); }
-  .rs-map { height: 300px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
-  .rs-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.7rem; font-size: 0.8rem; color: var(--text-body); }
-  .rs-legend a { color: var(--brand-text); font-weight: 600; }
-  .rs-docs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .rs-doc {
-    display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
-    padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--surface-1); font-size: 0.82rem; font-weight: 600;
-    color: var(--brand-text); text-decoration: none; overflow-wrap: anywhere;
-  }
-  .rs-doc:hover { border-color: var(--ok-solid); background: var(--ok-bg); }
-  .rs-doc svg { flex: none; width: 1rem; height: 1rem; }
-  .rs-doc-type { padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--surface-2);
-                 font-size: 0.68rem; font-weight: 700; color: var(--text-2); }
-  .rs-doc-img { flex-direction: column; align-items: flex-start; width: 9rem; padding: 0.35rem; }
-  .rs-doc-img img { display: block; width: 100%; height: 6rem; object-fit: cover; border-radius: 6px;
-                    background: var(--surface-2); }
-  .rs-doc-img a { font-size: 0.75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                  color: var(--brand-text); text-decoration: none; }
-  .rs-doc-thumb { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-  @media (max-width: 640px) {
-    .rs-fields { grid-template-columns: 1fr; }
-    .rs-card { padding: 1.05rem; }
-    .rs-map { height: 240px; }
-  }
-</style>
+{% from 'partials/_document_link.html' import document_link %}
+{% include 'partials/_submitted_styles.html' %}
 
 <section class="rs-card" aria-labelledby="rs-request-title" id="rs-request">
   <h3 id="rs-request-title">What was submitted</h3>
@@ -145,35 +103,9 @@
     <div class="rs-field is-wide">
       <dt>Documents</dt>
       {% if req.attachments %}
-      {# Images: a thumbnail that opens the photo preview's lightbox.
-         PDFs: the browser's own viewer, in a new tab. Anything else: a
-         download. Every link goes through dashboard.request_document,
-         which checks the viewer may see this request. #}
       <dd class="rs-docs">
         {% for a in req.attachments %}
-        {% set doc_url = url_for('dashboard.request_document', attachment_id=a.attachment_id) %}
-        {% set name = a.original_name or 'document' %}
-        {% set mime = a.mime_type or '' %}
-        {% if mime.startswith('image/') %}
-        <span class="rs-doc rs-doc-img">
-          <button type="button" class="rs-doc-thumb" data-pp-open="{{ doc_url }}" data-pp-name="{{ name }}"
-                  aria-label="View {{ name }} larger">
-            <img src="{{ doc_url }}" alt="" loading="lazy">
-          </button>
-          <a href="{{ doc_url }}" target="_blank" rel="noopener">{{ name }}</a>
-        </span>
-        {% elif mime == 'application/pdf' %}
-        <a class="rs-doc" href="{{ doc_url }}" target="_blank" rel="noopener" aria-label="Open {{ name }} (PDF) in a new tab">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
-          <span>{{ name }}</span><span class="rs-doc-type">PDF</span>
-        </a>
-        {% else %}
-        {% set ext = (name.rsplit('.', 1)[-1] if '.' in name else 'file')|upper %}
-        <a class="rs-doc" href="{{ doc_url }}?download=1" aria-label="Download {{ name }}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-          <span>{{ name }}</span><span class="rs-doc-type">{{ ext }}</span>
-        </a>
-        {% endif %}
+        {{ document_link(url_for('dashboard.request_document', attachment_id=a.attachment_id), a) }}
         {% endfor %}
       </dd>
       {% else %}<dd class="is-empty">none</dd>{% endif %}

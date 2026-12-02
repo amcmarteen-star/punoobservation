@@ -34,9 +34,13 @@ REJECTED = 'Rejected'
 WITHDRAWN = 'Withdrawn'
 OPEN = (PENDING, RETURNED)
 
-LABELS = {
+# What each status means, beside its pill.
+MEANING = {
     PENDING: 'Pending CENRO verification',
-    RETURNED: 'Returned for changes',
+    RETURNED: 'Returned by the CENRO for changes',
+    APPROVED: 'Approved by the CENRO',
+    REJECTED: 'Rejected by the CENRO',
+    WITHDRAWN: 'Withdrawn by the applicant',
 }
 
 REVIEW_ACTIONS = {'approve': APPROVED, 'return': RETURNED, 'reject': REJECTED}

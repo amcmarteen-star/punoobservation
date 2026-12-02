@@ -1,0 +1,5 @@
+{# The status of an organization application, as a request's pill. #}
+{% macro application_pill(status) %}
+{% set look = {'Pending': 'submitted', 'Withdrawn': 'cancelled'}.get(status, status|lower) %}
+<span class="status-pill status-{{ look }}">{{ status }}</span>
+{% endmacro %}
