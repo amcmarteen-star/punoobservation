@@ -135,6 +135,7 @@
     {% endfor %}
 {% endfor %}
 
+{% from 'partials/_simulated_tag.html' import simulated_tag %}
 {# Column header. The second argument is kept so the numeric columns still
    read as numeric at a glance; end=true right-aligns the label over them. #}
 {% macro th(label, kind='text', end=false, pin='') %}
@@ -243,7 +244,7 @@
           <legend>What to include</legend>
           <label class="exp-check">
             <input type="checkbox" name="include" value="sites" checked>
-            <span><strong>Sites</strong><small>DENR contract profile, one sheet per contract year. Can be imported again.</small></span>
+            <span><strong>Sites</strong><small>DENR contract profile, one sheet per contract year. Can be imported again.{% if has_simulated %} Simulated sites are left out.{% endif %}</small></span>
           </label>
           <label class="exp-check">
             <input type="checkbox" name="include" value="reports" checked>
@@ -397,14 +398,16 @@
                    site-extra are the ones tucked behind "Show all details". #}
                 {% for s in ns.sites %}
                 <tr data-municipality="{{ s.location.municipality|e }}"
-                    data-search="{{ (s.site_name ~ ' ' ~ s.location.barangay ~ ' ' ~ s.location.municipality ~ ' ' ~ (s.site_code or ''))|lower|e }}">
+                    data-search="{{ (s.site_name ~ ' ' ~ s.location.barangay ~ ' ' ~ s.location.municipality ~ ' ' ~ (s.site_code or '') ~ (' simulated' if s.is_simulated else ''))|lower|e }}">
                     {% if session.role in ['admin', 'superadmin'] %}
                         <td class="dt-pin site-extra" data-label="Site Code"><code>{{ s.site_code or '—' }}</code></td>
                         <td class="sites-name-cell dt-pin" data-label="Site Name">
                             {{ s.site_name }}
-                            {% if s.source_request_id %}
+                            {# on the second line: a long name is cut off with "..." #}
+                            {% if s.is_simulated or s.source_request_id %}
                                 <div class="text-secondary small fw-normal">
-                                    From request #{{ s.source_request_id }}{% if not s.boundary_published %} &middot; proposed area until a boundary is published{% endif %}
+                                    {{ simulated_tag(s) }}
+                                    {% if s.source_request_id %}From request #{{ s.source_request_id }}{% if not s.boundary_published %} &middot; proposed area until a boundary is published{% endif %}{% endif %}
                                 </div>
                             {% endif %}
                         </td>
@@ -413,8 +416,11 @@
                     {% else %}
                         <td class="sites-name-cell dt-pin" data-label="Site Name">
                             {{ s.site_name }}
-                            {% if s.source_request_id %}
-                                <div class="text-secondary small fw-normal">From a public request</div>
+                            {% if s.is_simulated or s.source_request_id %}
+                                <div class="text-secondary small fw-normal">
+                                    {{ simulated_tag(s) }}
+                                    {% if s.source_request_id %}From a public request{% endif %}
+                                </div>
                             {% endif %}
                         </td>
                         {{ map_cell(s, pin='dt-pin dt-pin-last') }}

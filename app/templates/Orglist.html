@@ -3,6 +3,7 @@
 {% block content_class %}page-content-wide{% endblock %}
 
 {% from 'partials/_application_pill.html' import application_pill %}
+{% from 'partials/_simulated_tag.html' import simulated_tag %}
 {% block extra_head %}
 {% include 'partials/_status_pill_styles.html' %}
 <style>
@@ -273,12 +274,12 @@
     </thead>
     <tbody>
       {% for r in rows %}
-      <tr data-search="{{ (r.org.organization_name ~ ' ' ~ r.org.organization_type ~ ' ' ~ (r.org.cenro or ''))|lower }}"
+      <tr data-search="{{ (r.org.organization_name ~ ' ' ~ r.org.organization_type ~ ' ' ~ (r.org.cenro or '') ~ (' simulated' if r.org.is_simulated else ''))|lower }}"
           data-org="{{ r.org.organization_name }}" data-members="{{ r.members }}"
           data-leaders="{{ r.leaders }}" data-waiting="{{ r.waiting }}"
           data-simulated="{{ 'true' if r.org.is_simulated else 'false' }}">
         <td class="org">
-          <span class="ol-name">{{ r.org.organization_name }}</span>
+          <span class="ol-name">{{ r.org.organization_name }}{{ simulated_tag(r.org) }}</span>
           <span class="ol-type">{{ r.org.organization_type }}</span>
         </td>
         <td class="cenro">{% if r.org.cenro %}CENRO {{ r.org.cenro }}{% else %}Provincial office{% endif %}</td>

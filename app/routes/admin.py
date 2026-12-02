@@ -40,6 +40,7 @@ from app.services.visit_assignment import (
     VISIT_TYPES, assign_officer, assignment_problem, close_site,
     email_assignment, officers_for,
 )
+from app.utils.simulated import real_reports, real_requests, real_sites
 from app.utils.timeutil import group_by_day, manila_now
 from app.utils.security import password_problem
 from sqlalchemy.exc import IntegrityError
@@ -702,6 +703,8 @@ def export_sites_excel():
     exported sites; requests follow the CENRO's municipalities, the same
     rule Review Requests uses.
 
+    Simulated sites are never exported, nor are their reports and requests.
+
     The export dialog on Reforestation Sites narrows it down. Every option
     is optional, and a plain link with none exports everything:
       include         sites, reports, requests (repeated); the dialog
@@ -745,8 +748,8 @@ def export_sites_excel():
         status = None
 
     # --- sites: always worked out, because reports follow them ---
-    sites_query = official_sites(scope_sites(
-        Site.query.join(Location, Site.location_id == Location.location_id)))
+    sites_query = real_sites(official_sites(scope_sites(
+        Site.query.join(Location, Site.location_id == Location.location_id))))
     if municipality:
         sites_query = sites_query.filter(Location.municipality == municipality)
     if years is not None:
@@ -774,8 +777,8 @@ def export_sites_excel():
 
     requests_list = None
     if 'requests' in include:
-        requests_query = Request.query.join(
-            Location, Request.location_id == Location.location_id)
+        requests_query = real_requests(Request.query.join(
+            Location, Request.location_id == Location.location_id))
         munis = allowed_municipalities()
         if munis is not None:
             requests_query = requests_query.filter(
@@ -2382,6 +2385,9 @@ def provincial_overview():
 
     Read-only by design. Boundary publication has its own page, so this
     one only reports whether a boundary is published, never changes it.
+
+    Simulated sites are left out of everything here, with their reports,
+    requests and boundaries. The page says how many were left out.
     """
 
     # superadmin is MIS, not PENRO. current_cenro() returns None for
@@ -2413,9 +2419,10 @@ def provincial_overview():
             .filter(Site.cenro == cenro)
         )
 
+    reports_query = reports_query.filter(
+        MonitoringReport.approval_status == 'Approved')
     approved_reports = (
-        reports_query
-        .filter(MonitoringReport.approval_status == 'Approved')
+        real_reports(reports_query)
         .order_by(
             func.coalesce(
                 MonitoringReport.date_reviewed,
@@ -2437,9 +2444,9 @@ def provincial_overview():
             .filter(Location.municipality.in_(munis))
         )
 
+    requests_query = requests_query.filter(Request.status == 'Approved')
     approved_requests = (
-        requests_query
-        .filter(Request.status == 'Approved')
+        real_requests(requests_query)
         .order_by(
             func.coalesce(
                 Request.date_reviewed,
@@ -2570,9 +2577,9 @@ def provincial_overview():
         # Counted straight from Site, not from the reports above. A
         # published boundary stays published whether or not the report
         # that captured it is still in this list.
-        "published_boundaries": scope_sites(Site.query.filter(
+        "published_boundaries": real_sites(scope_sites(Site.query.filter(
             Site.boundary_published.is_(True)
-        )).count(),
+        ))).count(),
         "cenros": len(summary_cenros),
     }
 
@@ -2582,6 +2589,9 @@ def provincial_overview():
         scoped_cenro=cenro,
         scope=scope_label(),
         headline=headline,
+        # approved work on simulated sites, not in any figure above or below
+        left_out={"report": reports_query.count() - len(approved_reports),
+                  "request": requests_query.count() - len(approved_requests)},
         cenro_summary=cenro_summary,
         report_rows=report_rows[:OVERVIEW_ROW_LIMIT],
         request_rows=request_rows[:OVERVIEW_ROW_LIMIT],

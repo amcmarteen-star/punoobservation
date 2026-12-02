@@ -1403,6 +1403,17 @@
     color: #0369a1;
   }
 
+  /* Simulated sites are grey. After the two kinds above, so a simulated
+     proposed site is grey as well. */
+  .tree-marker.is-simulated .tree-pin { background: #64748b; }
+  .tree-marker.is-simulated .tree-count { background: #334155; }
+  .tree-marker.is-simulated .tree-label { color: #334155; }
+  .tree-marker.is-approx.is-simulated .tree-pin {
+    background: rgba(255, 255, 255, 0.92);
+    color: #64748b;
+    border-color: #64748b;
+  }
+
   /* A site's tree gives way to its boundary once the boundary is big
      enough on screen to show the site by itself. Set on Leaflet's outer
      marker element, so the hidden tree cannot catch clicks or tooltips
@@ -2122,7 +2133,7 @@
 
   {# District and barangay files for this user's CENRO (CENRO_GEOJSON in
      app/utils/jurisdiction.py), read by loadMapData(). #}
-  <script type="application/json" id="map-files">{{ {"districts": district_files, "barangays": barangay_urls, "areas": map_areas, "simulated": simulated_munis, "mixed": mixed_munis} | tojson }}</script>
+  <script type="application/json" id="map-files">{{ {"districts": district_files, "barangays": barangay_urls, "areas": map_areas, "simulated": simulated_munis} | tojson }}</script>
 
   <div id="muni-panel" class="muni-panel">
     <div
@@ -2478,7 +2489,7 @@
           <div class="panel-header">
             <button type="button" class="close-btn" onclick="closeMuniPanel()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             <p class="panel-eyebrow">Monitoring History</p>
-            <h3>${d.site_name}</h3>
+            <h3>${siteNameHtml(d)}</h3>
             <p class="panel-subtext">
               ${d.barangay || ''}, ${d.municipality || ''}
             </p>
@@ -2612,9 +2623,9 @@
             (s) => `
                   <div class="site-card" id="site-card-${s.site_id}"
                        onclick="locateSite(${s.site_id}, ${s.lat}, ${s.lon},
-                                '${escJs(s.site_name)}',
+                                '${escJs(siteNameText(s))}',
                                 '${escJs(s.barangay)}')">
-                    <div class="site-card-title">${escBoundary(s.site_name)}</div>
+                    <div class="site-card-title">${siteNameHtml(s)}</div>
                     <div class="stat-row"><span class="stat-label">Barangay</span><span>${escBoundary(s.barangay)}</span></div>
                     <div class="stat-row"><span class="stat-label">Site Code</span><span>${escBoundary(s.site_code || "—")}</span></div>
                     <div class="stat-row"><span class="stat-label">Area</span><span>${s.area_size_ha} ha</span></div>
@@ -2624,7 +2635,7 @@
                       <button type="button" class="btn-locate"
                               onclick="event.stopPropagation();
                                        locateSite(${s.site_id}, ${s.lat}, ${s.lon},
-                                       '${escJs(s.site_name)}',
+                                       '${escJs(siteNameText(s))}',
                                        '${escJs(s.barangay)}')">
                         Locate
                       </button>
@@ -2698,12 +2709,17 @@
         }
         if (token !== barangayPanelToken) return;
 
-        const target = sites.reduce((n, s) => n + (s.target_trees || 0), 0);
+        // Simulated sites are listed, not counted, unless the whole town is
+        // simulated: the same rule as the town's own totals.
+        const counted = SIMULATED_MUNIS.has(normalizeName(muniName))
+          ? sites
+          : sites.filter((s) => !s.simulated);
+        const target = counted.reduce((n, s) => n + (s.target_trees || 0), 0);
 
         inner.innerHTML = header + body(`
           <div class="stat-grid">
             <div class="stat-box">
-              <span class="stat-num">${sites.length}</span>
+              <span class="stat-num">${counted.length}</span>
               <span class="stat-label">Reforestation Sites</span>
             </div>
             <div class="stat-box">
@@ -2711,6 +2727,7 @@
               <span class="stat-label">Target Trees</span>
             </div>
           </div>
+          ${notCountedNote(sites.length - counted.length)}
           <p class="info-title">Sites in ${escBoundary(brgyName)}</p>
           ${
             sites.length
@@ -3184,6 +3201,7 @@
                     <span class="stat-label">Target Trees</span>
                   </div>
                 </div>
+                ${notCountedNote(data.sites.length - data.site_count)}
                 <p class="info-title">Location Info</p>
                 <div class="stat-row"><span class="stat-label">Province</span><span>${data.province}</span></div>
                 <div class="stat-row"><span class="stat-label">Region</span><span>${data.region}</span></div>
@@ -3290,11 +3308,11 @@
       // fade out from this zoom up, where they would cover the barangays.
       const MUNI_LABEL_MAX_ZOOM = 12;
 
-      // Municipalities whose sites are all simulated: dashed, blue-grey,
-      // labelled "Simulated" (the same style as the dashboard map).
+      // Towns simulated as a whole: dashed, blue-grey, labelled
+      // "(Simulated)", as on the dashboard map. Only in a CENRO with no real
+      // site (app/utils/simulated.py). Elsewhere only the site is labelled.
       const SIMULATED_COLOR = "#9fb3c8";
       const SIMULATED_MUNIS = new Set((MAP_FILES.simulated || []).map(normalizeName));
-      const MIXED_MUNIS = new Set((MAP_FILES.mixed || []).map(normalizeName));
       function isSimulatedMuni(feature) {
         return SIMULATED_MUNIS.has(normalizeName(feature.properties.NAME_2));
       }
@@ -3309,9 +3327,7 @@
 
       function addMuniLabel(feature, layer) {
         const name = feature.properties.NAME_2;
-        const mixedMuni = MIXED_MUNIS.has(normalizeName(name));
-        layer.bindTooltip(isSimulatedMuni(feature) ? name + " (Simulated)"
-                          : mixedMuni ? name + " (includes simulated)" : name, {
+        layer.bindTooltip(isSimulatedMuni(feature) ? name + " (Simulated)" : name, {
           permanent: true,
           direction: "center",
           className: "muni-label",
@@ -3403,15 +3419,18 @@
         const approx = !b.exact;
         // A site at its own position is labelled with its name; a
         // barangay group with the barangay.
-        const label = b.exact ? b.sites[0].site_name : b.barangay;
+        const label = b.exact ? siteNameHtml(b.sites[0]) : escBoundary(b.barangay);
+        const count = !approx ? b.site_count
+          : b.simulated ? `${b.site_count} simulated`
+          : `${b.site_count} site${b.site_count === 1 ? "" : "s"}`;
 
         const html = `
-          <div class="tree-marker${proposed ? " is-proposed" : ""}${approx ? " is-approx" : ""}">
+          <div class="tree-marker${proposed ? " is-proposed" : ""}${approx ? " is-approx" : ""}${b.simulated ? " is-simulated" : ""}">
             <span class="tree-pin" style="--pin:${pinSize}px;">
               ${treeSvg}
-              <span class="tree-count">${approx ? `${b.site_count} site${b.site_count === 1 ? "" : "s"}` : b.site_count}</span>
+              <span class="tree-count">${count}</span>
             </span>
-            ${detailed ? `<span class="tree-label">${escBoundary(label)}</span>` : ""}
+            ${detailed ? `<span class="tree-label">${label}</span>` : ""}
           </div>
         `;
 
@@ -3423,8 +3442,9 @@
 
         // Official and proposed groups at the same barangay centroid are
         // two markers on one point. Shift the proposed one aside so both
-        // stay visible.
-        const nudge = proposed && !b.exact ? -w / 2 : 0;
+        // stay visible. A simulated group beside a real one goes the other
+        // way.
+        const nudge = proposed && !b.exact ? -w / 2 : b.beside ? w / 2 : 0;
 
         return L.divIcon({
           className: treeGivesWayToBoundary(b, zoom) ? "tree-hidden" : "",
@@ -3484,7 +3504,7 @@
             marker._brgyData = b;
 
             const title = b.exact
-              ? `<strong>${escBoundary(b.sites[0].site_name)}</strong><br>` +
+              ? `<strong>${siteNameHtml(b.sites[0])}</strong><br>` +
                 `${escBoundary(b.barangay)}, ${escBoundary(b.municipality)}`
               : `<strong>${escBoundary(b.barangay)}</strong>, ${escBoundary(b.municipality)}`;
             const status = b.kind === "proposed"
@@ -3498,7 +3518,7 @@
 
             marker.bindTooltip(
               `${title}<br>
-               ${b.site_count} site${b.site_count > 1 ? "s" : ""},
+               ${b.site_count}${b.simulated ? " simulated" : ""} site${b.site_count > 1 ? "s" : ""},
                ${b.total_area_ha} ha${status}${placed}`,
               { direction: "top" },
             );
@@ -3514,7 +3534,7 @@
                   b.exact ? b.sites[0].site_id : null,
                   b.lat,
                   b.lon,
-                  b.exact ? b.sites[0].site_name : b.barangay,
+                  b.exact ? siteNameText(b.sites[0]) : b.barangay,
                   b.exact ? b.barangay : b.municipality,
                 );
               });
@@ -3530,7 +3550,10 @@
               const div = L.DomUtil.create("div", "site-marker-legend");
               div.innerHTML =
                 '<span><i style="background:#15803d;border:2px solid #fff;box-shadow:0 0 0 1px #15803d"></i>Site location</span>' +
-                '<span><i style="border:3px solid #15803d;background:#fff"></i>Approximate location (barangay centre)</span>';
+                '<span><i style="border:3px solid #15803d;background:#fff"></i>Approximate location (barangay centre)</span>' +
+                (data.barangays.some((b) => b.simulated)
+                  ? '<span><i style="background:#64748b;border:2px solid #fff;box-shadow:0 0 0 1px #64748b"></i>Simulated site</span>'
+                  : "");
               return div;
             };
             legend.addTo(map);
@@ -3586,7 +3609,7 @@
           if (done) return;
           done = true;
           map.invalidateSize();
-          locateSite(site.site_id, brgy.lat, brgy.lon, site.site_name, brgy.barangay);
+          locateSite(site.site_id, brgy.lat, brgy.lon, siteNameText(site), brgy.barangay);
         }
         muniPanel.addEventListener("transitionend", function handler(ev) {
           if (ev.propertyName !== "width" && ev.propertyName !== "height") return;
@@ -3673,9 +3696,7 @@
               ? h.brgy.barangay
               : h.brgy.barangay + ", " + h.brgy.municipality;
             const line2 = [s.site_code, where].filter(Boolean).join(" · ");
-            return '<span class="map-site-name">' + esc(s.site_name)
-              + (s.simulated ? ' <span class="map-site-sim">(Simulated)</span>' : "")
-              + "</span>"
+            return '<span class="map-site-name">' + siteNameHtml(s) + "</span>"
               + (line2 ? '<span class="map-site-sub">' + esc(line2) + "</span>" : "");
           },
           empty: function (q) {
@@ -3726,7 +3747,7 @@
           if (done) return;
           done = true;
           map.invalidateSize();
-          locateSite(site.site_id, brgy.lat, brgy.lon, site.site_name, brgy.barangay);
+          locateSite(site.site_id, brgy.lat, brgy.lon, siteNameText(site), brgy.barangay);
           if (openHistory) showSiteHistory(site.site_id);
         }
         muniPanel.addEventListener("transitionend", function handler(ev) {
@@ -3757,6 +3778,24 @@
         if (CAN_SEE_PROPOSED) parts.push(`${boundaryCounts.proposed} proposed`);
         parts.push(`${boundaryCounts.approximate} approximate`);
         note.textContent = `(${parts.join(", ")})`;
+      }
+
+      /* A site's name, with "(Simulated)" after it when it is made up. Use
+         these wherever the map names a site: the first in HTML, the second
+         as plain text. */
+      function siteNameHtml(s) {
+        return escBoundary(s.site_name)
+          + (s.simulated ? ' <span class="map-site-sim">(Simulated)</span>' : "");
+      }
+      function siteNameText(s) {
+        return s.site_name + (s.simulated ? " (Simulated)" : "");
+      }
+
+      // Under a total, when the list below it has more sites than it counts.
+      function notCountedNote(n) {
+        return n ? `<p class="placeholder-text" style="padding:0 0 .6rem; font-size:.75rem;">
+                      ${n} simulated site${n === 1 ? " is" : "s are"} listed below, but not counted.
+                    </p>` : "";
       }
 
       function escBoundary(value) {
@@ -3793,7 +3832,7 @@
               onEachFeature: function (feature, layer) {
                 const p = feature.properties;
                 layer.bindPopup(`
-                  <strong>${escBoundary(p.site_name)}</strong><br>
+                  <strong>${siteNameHtml(p)}</strong><br>
                   ${escBoundary(p.barangay)}, ${escBoundary(p.municipality)}<br>
                   <span style="color:#0369a1; font-weight:600;">Official boundary</span><br>
                   Contracted ${escBoundary(p.contract_area_ha)} ha<br>
@@ -3862,7 +3901,7 @@
           proposedLayer = L.layerGroup();
           data.boundaries.forEach(function (b) {
             const popup = `
-              <strong>${escBoundary(b.site_name)}</strong><br>
+              <strong>${siteNameHtml(b)}</strong><br>
               ${escBoundary(b.barangay)}, ${escBoundary(b.municipality)}<br>
               <span style="color:#0369a1; font-weight:600;">Proposed area, not yet surveyed</span><br>
               ${b.area_ha ? "Drawn " + Number(b.area_ha).toFixed(2) + " ha" : "Pin only, no area drawn"}<br>
@@ -3930,7 +3969,7 @@
                   ? `<br>Drawn at ${escBoundary(p.drawn_ha)} ha to fit the barangay`
                   : "";
                 layer.bindPopup(`
-                  <strong>${escBoundary(p.site_name)}</strong><br>
+                  <strong>${siteNameHtml(p)}</strong><br>
                   ${escBoundary(p.barangay)}, ${escBoundary(p.municipality)}<br>
                   <span style="color:#15803d; font-weight:600;">Approximate area, not surveyed</span><br>
                   ${escBoundary(p.area_ha)} ha${drawn}<br>
@@ -4462,7 +4501,7 @@
           ${b.sites.map((s) => `
             <div class="bp-card bp-site site-card" id="site-card-${s.site_id}">
               <p class="bp-kicker">Site record</p>
-              <h4 class="site-card-title">${escBoundary(s.site_name)}</h4>
+              <h4 class="site-card-title">${siteNameHtml(s)}</h4>
               <dl class="bp-rows">
                 <div><dt>Site Code</dt><dd>${escBoundary(s.site_code || "—")}</dd></div>
                 <div><dt>Zone</dt><dd>${escBoundary(s.zone_type || "—")}</dd></div>
@@ -4559,7 +4598,7 @@
               box.innerHTML = `
                 <div class="bp-empty">
                   <span class="bp-empty-icon">${BP_HIST}</span>
-                  <h4>${escBoundary(s.site_name)}</h4>
+                  <h4>${siteNameHtml(s)}</h4>
                   <p>${d && !d.found ? escBoundary(d.reason || "") : "No approved monitoring reports for this site yet."}</p>
                 </div>`;
               return;
@@ -4567,7 +4606,7 @@
             box.innerHTML = `
               <div class="bp-card">
                 <p class="bp-kicker">Monitoring history</p>
-                <h4 style="margin:0 0 0.5rem; font-size:0.98rem; color:var(--text-heading);">${escBoundary(s.site_name)}</h4>
+                <h4 style="margin:0 0 0.5rem; font-size:0.98rem; color:var(--text-heading);">${siteNameHtml(s)}</h4>
                 <div class="bp-latest"><b>${survivalLabel(d.latest_survival)}</b>
                   <span class="bp-muted">${d.report_count} monitoring visit${d.report_count > 1 ? "s" : ""}</span></div>
                 <ul class="bp-visits">
@@ -4607,6 +4646,9 @@
             ${b.kind === "proposed"
               ? `<p class="bp-note">Made from an approved request. Not yet surveyed. The
                    official boundary replaces it once published.</p>`
+              : ""}
+            ${b.simulated
+              ? `<p class="bp-note">Simulated, for demonstration only.</p>`
               : ""}
           </div>
 

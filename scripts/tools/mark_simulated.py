@@ -2,10 +2,10 @@
 Mark organizations, and all their sites, as simulated.
 
 For test organizations that came in through the normal import, and were
-counted like real ones. A simulated site is left out of the findings on
-the dashboards (the story, the totals, survival, the ranking, the charts)
-and labelled on the maps. Nothing is deleted: its reports, visits and
-requests stay.
+counted like real ones. A simulated site is left out of every total, of
+the Excel export and of the map shading, and it says "Simulated" where it
+is listed or drawn (app/utils/simulated.py). Nothing is deleted: its
+reports, visits and requests stay.
 
 DRY RUN BY DEFAULT. Nothing is changed unless --apply is given.
 
@@ -32,17 +32,18 @@ if __package__ in (None, ""):
 
 import argparse
 import sys
-from collections import defaultdict
 
 import sqlalchemy as sa
 
 from app.extensions import db
 from app.models import (
-    AuditLog, Location, MonitoringReport, Organization,
-    OrganizationRegistration, Site, SiteVisit, User,
+    AuditLog, MonitoringReport, Organization, OrganizationRegistration, Site,
+    SiteVisit, User,
 )
 from app.services.dashboard_data import official_site_ids, site_figures
 from app.services.org_registration import OPEN
+from app.utils.jurisdiction import cenro_for_municipality
+from app.utils.simulated import cenros_with_real_sites
 from scripts.common import app_context
 
 
@@ -108,17 +109,14 @@ def report(found):
         print(f"      contracted seedlings  {a['target']:>10,} -> {b['target']:>10,}")
         print(f"      survival              {survival_now:>10} -> {survival_after:>10}")
 
-    # The same rule as simulated_municipalities(), for the sites after.
     print("\nON THE MAPS, after")
-    places = defaultdict(set)
-    for site_id, simulated, town in db.session.query(
-            Site.site_id, Site.is_simulated, Location.municipality).join(
-            Location, Site.location_id == Location.location_id):
-        places[town].add(simulated or site_id in ids)
+    print('   each of these sites says "(Simulated)"')
+    with_real = cenros_with_real_sites(without=ids)
     for town in sorted({s.location.municipality for s in sites}):
-        print(f"   {town}: " + ('"Simulated", it has no real site left'
-                                if places[town] == {True}
-                                else '"includes simulated"'))
+        cenro = cenro_for_municipality(town)
+        print(f"   {town}: " + (
+            f"no label, CENRO {cenro} has real sites" if cenro in with_real
+            else f'"(Simulated)", CENRO {cenro} has no real site left'))
 
 
 def apply(found):

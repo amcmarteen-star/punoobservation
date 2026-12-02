@@ -100,9 +100,12 @@ Baseline coverage per species:
   `python -m scripts.tools.mark_simulated <organization IDs>` marks them and
   their sites as simulated. It is a dry run until `--apply`. IDs differ in
   every database, so read the names first.
-- The dashboards leave simulated sites out of every figure. The Excel
-  export, the CENRO and Provincial Overview, and the map's barangay shading
-  still count them.
+- The rules are in `app/utils/simulated.py`. No total, Excel export or map
+  shading counts a simulated site: the dashboards, the CENRO and Provincial
+  Overview, the export and the GIS map all leave it out. A new page with
+  totals must use `real_sites()`, `real_reports()` or `real_requests()` too.
+- A simulated site or organization says "Simulated" where it is listed or
+  drawn. A town says "(Simulated)" only when its CENRO has no real site.
 - `remove_synthetic` deletes them too, with their reports. Locally the only
   3 monitoring reports are on a Lorem Ipsum site.
 

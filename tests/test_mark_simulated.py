@@ -13,8 +13,8 @@ WHAT IS UNDER TEST
     3  applied: only the named organizations and all of their sites
        (archived and from a request as well); one audit row each; a
        failure half way saves nothing; a second run marks nothing
-    4  the CENRO dashboard leaves them out of its figures, and the maps
-       label their towns
+    4  the CENRO dashboard leaves them out of its figures. The maps label
+       the sites, and a town only when its CENRO has no real site left
     5  nobody can claim a marked organization any more
 
 RUN
@@ -65,7 +65,7 @@ def org(name):
 
 def site(org_id, name, loc, seedlings, survival=None, **extra):
     s = Site(location_id=loc, organization_id=org_id, site_name=name,
-             area_size_ha=2.0, cenro='Urdaneta City', **extra)
+             area_size_ha=2.0, **{'cenro': 'Urdaneta City', **extra})
     db.session.add(s)
     db.session.flush()
     db.session.add(ReforestationRecord(
@@ -117,7 +117,7 @@ def map_towns(client):
     html = client.get('/gis-map').get_data(as_text=True)
     files = json.loads(re.search(r'id="map-files">(.*?)</script>', html,
                                  re.S).group(1))
-    return files['simulated'], files['mixed']
+    return files['simulated']
 
 
 def run(app, s):
@@ -126,9 +126,14 @@ def run(app, s):
                     province='Pangasinan', municipality='Urdaneta City',
                     barangay='San Vicente', latitude=15.97, longitude=120.57,
                     elevation_m=20.0)
-    db.session.add(town)
+    # a town of CENRO Alaminos, which has no other site
+    far = Location(psgc_code='SYN-MS-2', region='Region I',
+                   province='Pangasinan', municipality='Bani',
+                   barangay='Poblacion', latitude=16.18, longitude=119.86,
+                   elevation_m=10.0)
+    db.session.add_all([town, far])
     db.session.flush()
-    town = town.location_id
+    town, far = town.location_id, far.location_id
 
     real = org('Synthetic Real Growers')
     real_site = site(real, 'MS real', bacag, 1000, survival=80.0)
@@ -142,6 +147,8 @@ def run(app, s):
                  source_request_id=req.request_id),
             site(one, 'MS archived', bacag, 7, site_status='Not Suitable'),
             site(two, 'MS city', town, 60, survival=70.0)}
+    distant = org('Lorem Distant Group')
+    far_site = site(distant, 'MS far', far, 30, cenro='Alaminos')
     used, wanted = org('Lorem Used Group'), org('Lorem Wanted Group')
     site(used, 'MS used', bacag, 5)
     account('syn_ms_member', used)
@@ -158,8 +165,9 @@ def run(app, s):
     base.login(admin, s.cenro_admin_id, s.cenro_admin_name, 'admin',
                'Urdaneta City')
     tile = int(seedlings_tile(admin).replace(',', ''))
-    check('4 before: the towns have no label',
-          not {'Urdaneta City', 'Villasis'} & set(sum(map_towns(admin), [])))
+    province = app.test_client()
+    base.login(province, s.penro_id, s.penro_name, 'admin', None)
+    check('4 before: no town has a label', map_towns(province) == [])
     check('5 before: the organization can be claimed',
           any(m['org'].organization_id == one for m in find_matches('Lorem Test One')))
 
@@ -171,9 +179,15 @@ def run(app, s):
           and 'MS real' not in text, text)
     check('1 it says what the figures become',
           f'{tile:,} -> {tile - 50 - 99999 - 60:>10,}' in text, text)
-    check('1 and what the maps show',
-          'Urdaneta City: "Simulated"' in text
-          and 'Villasis: "includes simulated"' in text, text)
+    check('1 and what the maps show: the sites, not the towns',
+          'each of these sites says "(Simulated)"' in text
+          and 'Urdaneta City: no label, CENRO Urdaneta City has real sites' in text
+          and 'Villasis: no label, CENRO Urdaneta City has real sites' in text,
+          text)
+    code, text = command(distant)
+    check('1 a town is labelled when its CENRO has no real site left',
+          code == 0 and 'Bani: "(Simulated)", CENRO Alaminos has no real site '
+          'left' in text, text)
     check('1 nothing is marked', marked() == before)
 
     # ---- 2
@@ -221,16 +235,19 @@ def run(app, s):
     # ---- 4
     check('4 the dashboard leaves their seedlings out',
           int(seedlings_tile(admin).replace(',', '')) == tile - 50 - 99999 - 60)
-    simulated, mixed = map_towns(admin)
-    check('4 a town with no real site left is Simulated; one with both says so',
-          'Urdaneta City' in simulated and 'Villasis' in mixed,
-          (simulated, mixed))
+    check('4 no town is labelled: the CENRO has other real sites',
+          map_towns(admin) == [] and map_towns(province) == [],
+          map_towns(province))
     geo = admin.get('/api/sites-geo').get_json()
     flags = {x['site_id']: x['simulated'] for g in geo['barangays']
              for x in g['sites']}
     check('4 the map knows which sites are simulated',
           flags[real_site] is False
           and all(flags[i] for i in mine if i in flags), flags)
+    command(distant, '--apply')
+    check('4 a town whose CENRO has none left is labelled',
+          map_towns(province) == ['Bani'] and far_site in marked()[1],
+          map_towns(province))
 
     # ---- 5
     check('5 nobody can claim it any more',

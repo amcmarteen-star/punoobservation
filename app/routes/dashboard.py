@@ -24,7 +24,7 @@ from app.services.dashboard_data import (
     leader_context, member_context, officer_context,
 )
 from app.services.cenro_dashboard import build_context, waiting_counts
-from app.utils.simulated import simulated_municipalities
+from app.utils.simulated import real_sites, simulated_municipalities
 from app.services.notification_links import notification_icon, notification_url
 from sqlalchemy import func
 from collections import defaultdict
@@ -212,9 +212,8 @@ def gis_map():
         barangay_urls=barangay_urls,
         # The area filter's choices, west to east.
         map_areas=map_areas,
-        # drawn dashed and labelled "Simulated", as on the dashboard map
+        # towns drawn dashed and labelled "Simulated", as on the dashboard map
         simulated_munis=simulated_municipalities(),
-        mixed_munis=simulated_municipalities(mixed=True),
         # toolbar search: the shared place picker, over the user's area
         map_places=[{'id': l.location_id, 'municipality': l.municipality,
                      'barangay': l.barangay}
@@ -385,16 +384,23 @@ def municipality_info(name):
                 "approximate": approx is not None,
                 # made from a request: the map offers Site visits to staff
                 "from_request": site.source_request_id is not None,
+                "simulated": bool(site.is_simulated),
             })
 
     first = locations[0]
+    # Simulated sites are listed but not counted, unless the whole town is
+    # simulated and says so on the map.
+    counted = [s for s in sites_data if not s["simulated"]]
+    if (len(counted) < len(sites_data)
+            and first.municipality in simulated_municipalities()):
+        counted = sites_data
     return jsonify({
         "found": True,
         "municipality": first.municipality,
         "province": first.province,
         "region": first.region,
-        "site_count": len(sites_data),
-        "tree_total": sum(s["target_trees"] for s in sites_data),
+        "site_count": len(counted),
+        "tree_total": sum(s["target_trees"] for s in counted),
         "sites": sites_data
     })
 
@@ -434,16 +440,19 @@ def Reforestation_sites():
 
     site_totals = {t.site_id: t for t in totals}
 
-    # Choices for the export dialog: the contract years these sites have.
-    export_years = sorted({s.year_contracted for s in sites
+    # Choices for the export dialog: the contract years of the sites it
+    # exports. Simulated ones are listed here, never exported.
+    real = [s for s in sites if not s.is_simulated]
+    export_years = sorted({s.year_contracted for s in real
                            if s.year_contracted is not None})
-    export_has_no_year = any(s.year_contracted is None for s in sites)
+    export_has_no_year = any(s.year_contracted is None for s in real)
 
     return render_template('Sites.html', grouped=grouped, site_totals=site_totals, scope = scope_label(),
                            org_member=org_member, ours=ours,
                            archived_count=archived_count,
                            export_years=export_years,
-                           export_has_no_year=export_has_no_year)
+                           export_has_no_year=export_has_no_year,
+                           has_simulated=len(real) < len(sites))
 
 @dashboard_bp.route('/notifications')
 @login_required
@@ -1008,6 +1017,9 @@ def api_sites_geo():
     kinds are never grouped into one marker. Proposed markers only reach
     staff, because scope_sites() hides those sites from everyone else.
 
+    Nor are real and simulated sites: "simulated" is True for a marker of
+    simulated ones, and its totals are theirs alone.
+
     Open to guests, same as the rest of the map. The response keeps the
     "barangays" key the map already reads; each entry is one marker.
     """
@@ -1069,6 +1081,8 @@ def api_sites_geo():
                 bbox = geometry_bbox(site.source_request.boundary_geojson)
         else:
             key = ("barangay", loc.location_id, kind)
+            if site.is_simulated:
+                key += ("simulated",)
             lat, lon, placed_by = loc.latitude, loc.longitude, None
 
         if key not in grouped:
@@ -1080,6 +1094,7 @@ def api_sites_geo():
                 "lat": lat,
                 "lon": lon,
                 "kind": kind,
+                "simulated": bool(site.is_simulated),
                 # True: this marker is one site at its own position.
                 # False: sites grouped at the barangay centroid.
                 "exact": position is not None,
@@ -1121,8 +1136,14 @@ def api_sites_geo():
         })
 
     out = list(grouped.values())
+    # real sites already have a marker at this barangay centre, so the
+    # simulated one is drawn beside it
+    centres = {g["location_id"] for g in out
+               if not g["exact"] and not g["simulated"]}
     for g in out:
         g["total_area_ha"] = round(g["total_area_ha"], 2)
+        g["beside"] = (g["simulated"] and not g["exact"]
+                       and g["location_id"] in centres)
 
     return jsonify({
         "count": len(out),
@@ -1177,6 +1198,9 @@ def api_heatmap():
     ?metric=seedlings  total seedlings actually planted
     ?metric=target     total target seedlings
     ?metric=area       total hectares under contract
+
+    Simulated sites are left out: a barangay with no other site is not
+    shaded.
     """
     metric = request.args.get('metric', 'sites')
 
@@ -1190,7 +1214,7 @@ def api_heatmap():
         db.session.query(Location, Site)
         .join(Site, Site.location_id == Location.location_id)
     )
-    rows = official_sites(scope_sites(q)).all()
+    rows = real_sites(official_sites(scope_sites(q))).all()
 
     planted = dict(
         db.session.query(
@@ -1291,9 +1315,10 @@ def api_site_areas():
     are left out.
 
     Same sites as /api/heatmap: scope_sites (CENRO staff see their own
-    CENRO; unofficial sites hidden from the public) and official_sites
-    (no sites still under review or closed as not suitable). "breaks" are
-    quantile breaks over the sites, as /api/heatmap gives per barangay.
+    CENRO; unofficial sites hidden from the public), official_sites (no
+    sites still under review or closed as not suitable) and real_sites (no
+    simulated ones). "breaks" are quantile breaks over the sites, as
+    /api/heatmap gives per barangay.
     """
     metric = request.args.get('metric', 'seedlings')
     valid = {'sites', 'seedlings', 'target', 'area'}
@@ -1306,7 +1331,7 @@ def api_site_areas():
         db.session.query(Site, Location)
         .join(Location, Location.location_id == Site.location_id)
     )
-    q = official_sites(scope_sites(q))
+    q = real_sites(official_sites(scope_sites(q)))
 
     municipality = (request.args.get('municipality') or '').strip()
     if municipality:
@@ -2864,8 +2889,11 @@ def api_dashboard_analytics():
     q_loc = Location.query.filter(Location.elevation_m.isnot(None))
     all_locations = scope_locations(q_loc).all()
  
+    # A simulated site is not a site here: its barangay still needs one.
     planted_by_brgy = {}
     for site, loc in rows:
+        if site.is_simulated:
+            continue
         key = (loc.municipality, loc.barangay)
         planted_by_brgy[key] = planted_by_brgy.get(key, 0) + int(
             actuals.get(site.site_id) or 0
@@ -3044,6 +3072,7 @@ def api_published_boundaries():
         out.append({
             "site_id": site.site_id,
             "site_name": site.site_name,
+            "simulated": bool(site.is_simulated),
             "site_code": site.site_code,
             "municipality": site.location.municipality if site.location else None,
             "barangay": site.location.barangay if site.location else None,
@@ -3089,6 +3118,7 @@ def api_proposed_boundaries():
         out.append({
             "site_id": site.site_id,
             "site_name": site.site_name,
+            "simulated": bool(site.is_simulated),
             "site_code": site.site_code,
             "municipality": site.location.municipality if site.location else None,
             "barangay": site.location.barangay if site.location else None,
@@ -3129,6 +3159,7 @@ def api_approximate_areas():
         out.append({
             "site_id": site.site_id,
             "site_name": site.site_name,
+            "simulated": bool(site.is_simulated),
             "site_code": site.site_code,
             "municipality": site.location.municipality if site.location else None,
             "barangay": site.location.barangay if site.location else None,
@@ -3238,6 +3269,7 @@ def api_site_history(site_id):
         "found": True,
         "site_id": site.site_id,
         "site_name": site.site_name,
+        "simulated": bool(site.is_simulated),
         "site_code": site.site_code,
         "municipality": site.location.municipality if site.location else None,
         "barangay": site.location.barangay if site.location else None,

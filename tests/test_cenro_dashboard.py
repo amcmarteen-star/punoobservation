@@ -17,6 +17,9 @@ WHAT IS UNDER TEST
     6  chart titles state the finding
     7  an office with no sites gets an empty state in every block
     8  the action strip counts requests in the CENRO's area
+    9  simulated sites reach no finding. Their town is drawn and labelled
+       "Simulated" only when its CENRO has no real site at all
+   10  a town with real and simulated sites: real values only, no label
 
 RUN
 
@@ -98,9 +101,15 @@ def run(app):
     add_municipality('Natividad', [87, 86, 88], org_id, tree_id, cost=500000)
     add_municipality('Laoac', [40], org_id, tree_id, cost=950000)
     # Simulated rollout in another CENRO: very low survival, many sites.
-    # It must be drawn and labelled, but never reach a finding.
+    # They must never reach a finding. CENRO Dagupan has real sites (below,
+    # and in the seed), so the town is not labelled or drawn either.
     add_municipality('Mangaldan', [20, 22, 21, 19], org_id, tree_id,
                      cost=1500000, cenro='Dagupan', simulated=True)
+    # The same in a town of CENRO Alaminos, which has no real site at all:
+    # this one is drawn and labelled. The office recorded on the sites is
+    # made up too, as in the real data, so check 7 keeps its empty office.
+    add_municipality('Bani', [20, 22, 21, 19], org_id, tree_id,
+                     cost=1500000, cenro='Synthetic Unit', simulated=True)
     # A mixed municipality: 3 real sites (90%, 10 ha each) and 2 simulated
     # ones (10%, 500 ha each). Every value must come from the real sites.
     add_municipality('Calasiao', [90, 90, 90], org_id, tree_id, cenro='Dagupan')
@@ -248,26 +257,30 @@ def run(app):
     check('9 the Urdaneta CENRO dashboard has no simulated rows',
           not any(m.get('simulated') for m in cd['munis']))
     check('9 the Urdaneta CENRO dashboard shows no simulated banner',
-          banner not in html)
+          'Includes simulated' not in html)
+    check('9 nor does Dagupan, which has simulated sites beside real ones',
+          'Includes simulated' not in dagupan.get('/dashboard').get_data(as_text=True))
     phtml = provincial.get('/dashboard').get_data(as_text=True)
     pcd2 = page_data(phtml)
     pm = {m['municipality']: m for m in pcd2['munis']}
     check('9 the provincial page shows the banner', banner in phtml)
-    check('9 the simulated municipality is drawn and flagged',
-          pm.get('Mangaldan', {}).get('simulated') is True)
+    check('9 a simulated town of a CENRO with no real site is drawn and flagged',
+          pm.get('Bani', {}).get('simulated') is True)
+    check('9 one of a CENRO with real sites is not: it has no site yet',
+          'Mangaldan' not in pm)
     check('9 the map labels simulated municipalities',
           'Simulated (' in phtml)
     check('9 a simulated municipality is never judged',
-          pm.get('Mangaldan', {}).get('judged') is False)
+          pm.get('Bani', {}).get('judged') is False)
     pstory = re.search(r'<p class="cd-story">(.*?)</p>', phtml, re.S).group(1)
     check('9 the story ignores simulated data',
-          'Mangaldan' not in pstory
+          'Mangaldan' not in pstory and 'Bani' not in pstory
           and '2 of 7 municipalities with enough data are below' in pstory,
           pstory)
     check('9 the ranking leaves simulated municipalities out',
-          'Mangaldan' not in {m['municipality'] for m in pcd2['ranked']})
+          not {'Mangaldan', 'Bani'} & {m['municipality'] for m in pcd2['ranked']})
     check('9 the scatter leaves simulated municipalities out',
-          'Mangaldan' not in {p['label'] for p in pcd2['scatter']['points']})
+          not {'Mangaldan', 'Bani'} & {p['label'] for p in pcd2['scatter']['points']})
     check('9 simulated sites are counted apart, labelled',
           'Simulated sites' in phtml)
 
@@ -276,17 +289,19 @@ def run(app):
         g = client.get('/gis-map').get_data(as_text=True)
         m = re.search(r'id="map-files">(.*?)</script>', g, re.S)
         return json.loads(m.group(1)).get('simulated') if m else None
-    check('9 the provincial GIS map marks the simulated municipality',
-          map_simulated(provincial) == ['Mangaldan'])
+    check('9 the provincial GIS map marks only the town with no real CENRO data',
+          map_simulated(provincial) == ['Bani'], map_simulated(provincial))
+    check('9 the Dagupan GIS map marks nothing: the CENRO has real sites',
+          map_simulated(dagupan) == [])
     check('9 the Urdaneta GIS map marks nothing simulated',
           map_simulated(urdaneta) == [])
     check('9 the GIS map styles and labels simulated municipalities',
           '" (Simulated)"' in provincial.get('/gis-map').get_data(as_text=True))
 
-    # mixed municipality: flagged, real values only, labelled
+    # real and simulated sites in one town: real values only, no label
     cal_row = pm.get('Calasiao', {})
-    check('10 a mixed municipality is flagged mixed, not simulated',
-          cal_row.get('mixed') is True and cal_row.get('simulated') is False)
+    check('10 a town with both is an ordinary one',
+          cal_row.get('simulated') is False and 'mixed' not in cal_row, cal_row)
     check('10 its survival uses real sites only (90%, not pulled down)',
           cal_row.get('survival') == 90.0, cal_row.get('survival'))
     check('10 its area uses real sites only (30 ha, not 1,030)',
@@ -297,14 +312,9 @@ def run(app):
           '>Delivery<' not in phtml)
     check('11 Delivery is no longer a map metric',
           'data-metric="delivery"' not in phtml and 'delivery' not in pcd2.get('mapTitles', {}))
-    check('10 the dashboard map labels it "(includes simulated)"',
-          '(includes simulated)' in phtml)
     g = provincial.get('/gis-map').get_data(as_text=True)
-    files = json.loads(re.search(r'id="map-files">(.*?)</script>', g, re.S).group(1))
-    check('10 the GIS map lists it as mixed, not simulated',
-          files.get('mixed') == ['Calasiao'] and 'Calasiao' not in files.get('simulated'))
-    check('10 the GIS map labels it "(includes simulated)"',
-          '(includes simulated)' in g)
+    check('10 neither map labels it "(includes simulated)"',
+          '(includes simulated)' not in phtml and '(includes simulated)' not in g)
 
     # an approved visit with a field count turns the Delivery tile on
     alcala = Site.query.filter_by(site_name='Alcala site 0').first()

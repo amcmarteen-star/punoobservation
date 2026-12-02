@@ -26,6 +26,7 @@ from app.services.monitoring import DENR_THRESHOLD
 from app.utils.jurisdiction import (
     allowed_municipalities, current_cenro, official_sites, scope_sites,
 )
+from app.utils.simulated import simulated_municipalities
 
 MIN_MONITORED = 3      # sites with survival data before a municipality is judged
 MIN_SCATTER = 6        # judged municipalities needed before the scatter is shown
@@ -245,7 +246,8 @@ def build_context(analytics, scope_name):
     REAL DATA ONLY IN FINDINGS. Simulated sites (Site.is_simulated) may be
     counted and drawn on the map, labelled "Simulated", but the story, the
     chart titles, the ranking, the gauge, the years chart and the scatter
-    use real sites only.
+    use real sites only. A town is drawn as "Simulated" only when its CENRO
+    has no real site (simulated_municipalities).
     """
     scope = _scope_sites()
     real = [(s, m) for s, m in scope if not s.is_simulated]
@@ -254,11 +256,6 @@ def build_context(analytics, scope_name):
     survival_by_site = _survival_by_site(real_ids)
 
     # ---- real figures per municipality ---------------------------------
-    simulated_by_muni = {}
-    for site, muni in scope:
-        if site.is_simulated:
-            simulated_by_muni[muni] = simulated_by_muni.get(muni, 0) + 1
-
     per = {}
     for site, muni in real:
         m = per.setdefault(muni, {'sites': 0, 'survivals': [], 'cost': 0.0,
@@ -275,10 +272,15 @@ def build_context(analytics, scope_name):
 
     # ---- municipality rows: drawn on the map; judged only when real -------
     munis = []
+    simulated_towns = set(simulated_municipalities())
     for row in analytics.get('by_municipality', []) or []:
         name = row['municipality']
         r = per.get(name)
         simulated = r is None
+        if simulated and name not in simulated_towns:
+            # only simulated sites, but its CENRO has real ones elsewhere:
+            # the town simply has no site yet
+            continue
         survival = round(_mean(r['survivals']), 1) if r and r['survivals'] else None
         monitored = len(r['survivals']) if r else 0
         judged = (not simulated and monitored >= MIN_MONITORED
@@ -287,7 +289,7 @@ def build_context(analytics, scope_name):
             'municipality': name,
             'sites': r['sites'] if r else row.get('sites', 0),
             'monitored': monitored,
-            # mixed or real: real sites only; fully simulated: as recorded
+            # real sites only; a simulated town: as recorded
             'area': (round(r['area'], 2) if r else row.get('area')),
             'achievement': (_achievement(r['ids']) if r
                             else row.get('achievement')),
@@ -299,7 +301,6 @@ def build_context(analytics, scope_name):
             'judged': judged,
             'below': judged and survival < TARGET,
             'simulated': simulated,
-            'mixed': bool(r) and simulated_by_muni.get(name, 0) > 0,
         })
     real_rows = [m for m in munis if not m['simulated']]
     judged_rows = [m for m in real_rows if m['judged']]

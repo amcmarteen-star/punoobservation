@@ -343,7 +343,6 @@
       if (!m) return name + ": no sites";
       var n = m.sites + (m.sites === 1 ? " site" : " sites");
       if (m.simulated) return name + ": Simulated (" + n + "), demonstration only";
-      if (m.mixed) name = name + " (includes simulated)";
       if (metric === "survival") {
         if (!m.judged) return name + ": too few sites (" + m.monitored + " monitored of " + n + ")";
         return name + ": " + m.survival + "% survival, " + (m.below ? "below" : "meets") + " target, " + n;
@@ -358,7 +357,8 @@
           '<span style="--swatch:' + GREEN + '">Meets the target</span>' +
           '<span style="--swatch:' + GREY + '">Too few sites</span>'
         : '<span style="--swatch:' + shade(0.1) + '">Less</span><span style="--swatch:' + shade(1) + '">More</span>';
-      html += '<span style="--swatch:' + SIMULATED + '">Simulated</span>';
+      if (CD.munis.some(function (m) { return m.simulated; }))
+        html += '<span style="--swatch:' + SIMULATED + '">Simulated</span>';
       html += '<span style="--swatch:' + PALE + '">No sites</span>';
       document.getElementById("cd-map-key").innerHTML = html;
     }
