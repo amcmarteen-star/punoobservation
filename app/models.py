@@ -130,7 +130,7 @@ class User(db.Model):
     )
 
     # Membership of the organization in organization_id.
-    #   org_role:   'leader' or 'member'. NULL for individuals.
+    #   org_role:   'leader' or 'member'. NULL with no organization.
     #   org_status: 'pending' until a leader approves, then 'active'.
     # Leader is separate from the system role: a leader stays normal_user.
     org_role = db.Column(db.String(10), nullable=True)

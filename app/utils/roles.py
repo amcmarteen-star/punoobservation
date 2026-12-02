@@ -6,10 +6,14 @@ Two separate things:
 - System role: what the account can do in the system.
 - Partner organization position: a normal user's place in their
   organization. Always shown with the organization's name.
+
+A normal user is always shown by position (Partner Org Leader, Partner Org
+Member, Pending Member, No organization). "Partner account" is only the
+name of the role filter in User Management.
 """
 
 GUEST = 'Guest'
-USER = 'User'
+PARTNER_ACCOUNT = 'Partner account'
 FIELD_OFFICER = 'Field Officer'
 CENRO_ADMIN = 'CENRO Administrator'
 PROVINCIAL_ADMIN = 'Provincial Administrator'
@@ -18,16 +22,7 @@ SYSTEM_ADMIN = 'System Administrator'
 ORG_LEADER = 'Partner Org Leader'
 ORG_MEMBER = 'Partner Org Member'
 ORG_PENDING = 'Pending Member'
-INDIVIDUAL = 'Individual'
-
-# System roles an administrator can pick in User Management.
-# 'admin' becomes CENRO or Provincial by its jurisdiction.
-SYSTEM_ROLE_CHOICES = [
-    ('normal_user', USER),
-    ('field_officer', FIELD_OFFICER),
-    ('admin', 'Administrator (CENRO or Provincial, by jurisdiction)'),
-    ('superadmin', SYSTEM_ADMIN),
-]
+NO_ORGANIZATION = 'No organization'
 
 
 def system_role_label(role, cenro=None):
@@ -40,33 +35,36 @@ def system_role_label(role, cenro=None):
         return CENRO_ADMIN if cenro else PROVINCIAL_ADMIN
     if role == 'field_officer':
         return FIELD_OFFICER
-    return USER
+    return PARTNER_ACCOUNT
 
 
 def org_position(role, org_role, org_status):
-    """The bare position, or None for staff (positions are Users only)."""
+    """The bare position, or None for staff (positions are for partner accounts)."""
     if role and role != 'normal_user':
         return None
     if not org_role:
-        return INDIVIDUAL
+        return NO_ORGANIZATION
     if org_status == 'pending':
         return ORG_PENDING
     return ORG_LEADER if org_role == 'leader' else ORG_MEMBER
 
 
 def org_position_label(role, org_role, org_status, org_name=None):
-    """'Partner Org Leader · San Vicente Farmers Assoc.', 'Individual',
+    """'Partner Org Leader · San Vicente Farmers Assoc.', 'No organization',
     or None for staff."""
     pos = org_position(role, org_role, org_status)
-    if pos is None or pos == INDIVIDUAL or not org_name:
+    if pos is None or pos == NO_ORGANIZATION or not org_name:
         return pos
     return f'{pos} · {org_name}'
 
 
 def user_role_label(user):
+    """What to call this person: the position for a partner account, the
+    system role for staff."""
     if user is None:
         return GUEST
-    return system_role_label(user.role, user.cenro)
+    return (org_position(user.role, user.org_role, user.org_status)
+            or system_role_label(user.role, user.cenro))
 
 
 def user_org_label(user):

@@ -76,6 +76,19 @@ Baseline coverage per species:
   (`merge_organization`) keeps each old name, old ID and the moved sites.
 - The import now reuses an organization whose name differs only in
   punctuation, spacing, capitals or "Inc.", so it makes no new pairs.
+- **Never re-import the contract file on a database that already has it
+  (adds duplicate planting records).**
+
+## Accounts
+
+- There is no open sign-up and no individual user. A partner account comes
+  from an invite link or from registering an organization; staff accounts
+  are made in User Management. `users.role` is still `normal_user` for every
+  partner account.
+- Without an active membership, only `NO_ORG_ENDPOINTS`
+  (`app/utils/organization.py`) and the pages guests see are open.
+- Verification emails need `MAIL_SERVER` in `.env`. Without it nothing is
+  sent: use "Mark email verified" in User Management.
 
 ## Barangay names: map files vs database
 

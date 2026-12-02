@@ -143,9 +143,29 @@ def run(app):
     check('2 made-up link shows the message',
           r.status_code == 200 and b'This link no longer works' in r.data)
 
-    r = client.get('/register')
-    check('3 plain sign-up page has no organization dropdown',
-          b'name="organization_id"' not in r.data)
+    page = client.get('/register').get_data(as_text=True)
+    check('3 /register offers the two ways in, and no form to sign up',
+          'Join with an invite link' in page
+          and 'Register an organization' in page
+          and 'name="password"' not in page)
+    page = client.get('/register?purpose=organization').get_data(as_text=True)
+    check('3 registering an organization opens the sign-up form',
+          'name="password"' in page
+          and 'name="purpose" value="organization"' in page)
+    r = client.post('/register/invite', data={
+        'invite_link': f"http://x.test/join/{s['token_a']}"})
+    check('3 a pasted link opens the invite',
+          r.headers.get('Location') == f"/join/{s['token_a']}")
+    r = client.post('/register/invite', data={'invite_link': 'not a link!'})
+    check('3 a bad one shows the message',
+          b'This link no longer works' in r.data)
+    page = client.get(f"/join/{s['token_a']}").get_data(as_text=True)
+    check('3 someone with an account keeps the invite when they log in',
+          f"/login?next=/join/{s['token_a']}" in page)
+    for url in ('/', '/login', '/register', '/join/bad'):
+        page = client.get(url).get_data(as_text=True)
+        check(f'3 {url}: no open sign-up wording', not any(
+            w in page for w in ('Create account', '>Sign up<', 'individual')))
 
     base_form = {
         'email_address': '', 'password': 'Synthetic-pass-1',
@@ -153,8 +173,8 @@ def run(app):
         'location_id': str(s['location']),
     }
 
-    def signup(name, token):
-        data = dict(base_form, username=name,
+    def signup(name, token, purpose=''):
+        data = dict(base_form, username=name, purpose=purpose,
                     email_address=f'{name}@example.test', join_token=token)
         with mock.patch('app.routes.auth._send_verification'):
             return client.post('/register', data=data)
@@ -171,10 +191,14 @@ def run(app):
           b'This link no longer works' in r.data
           and User.query.filter_by(username='syn_stale').first() is None)
 
-    signup('syn_plain', '')
+    signup('syn_open', '')
+    check('3 a sign-up with neither an invite nor a purpose makes nobody',
+          User.query.filter_by(username='syn_open').first() is None)
+
+    signup('syn_plain', '', 'organization')
     db.session.remove()
     plain = User.query.filter_by(username='syn_plain').first()
-    check('3 plain sign-up is an individual',
+    check('3 signing up to register an organization: no organization yet',
           plain is not None and plain.organization_id is None
           and plain.org_status is None)
 

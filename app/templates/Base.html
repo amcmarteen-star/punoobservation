@@ -131,7 +131,7 @@
 
         {% if session.username %}
         {# Two lines: the username, then the most specific role label --
-           the organization position for a normal user (never "User"),
+           the organization position for a partner account,
            the system role for staff. The full role and organization are
            in the tooltip. Opens My Organization for an active leader
            and for someone with no active membership,
@@ -139,7 +139,7 @@
         {% set _org_lbl = org_position_label(session.role, org_role, org_status, my_org.organization_name if my_org else None) %}
         {% set _pos = org_position(session.role, org_role, org_status) %}
         {% set _role_lbl = _pos if _pos else system_role_label(session.role, session.cenro) %}
-        {% set _full_lbl = system_role_label(session.role, session.cenro) ~ (' · ' ~ _org_lbl if _org_lbl else '') %}
+        {% set _full_lbl = _org_lbl or system_role_label(session.role, session.cenro) %}
         {% set _is_leader = org_role == 'leader' and org_status == 'active' %}
         <a class="role-pill"
            href="{{ url_for('organization.members_page') if _is_leader else url_for('organization.no_org') if needs_org else url_for('dashboard.my_account') }}"
@@ -856,7 +856,7 @@
         </button>
       </div>
       <div class="help-panel-body">
-        {% if session.user_id %}
+        {% if session.user_id and not needs_org %}
         <button type="button" class="help-tour-btn" id="helpTourBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
           Take the tour
@@ -1655,7 +1655,7 @@
     </script>
     {% endif %}
 
-    {% if session.user_id %}
+    {% if session.user_id and not needs_org %}
     <!-- first-time tour (partials/_tour.html) -->
     <script src="{{ url_for('static', filename='vendor/driverjs/driver.js.iife.js') }}"></script>
     {% include 'partials/_tour.html' %}

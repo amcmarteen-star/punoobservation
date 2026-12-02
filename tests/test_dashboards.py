@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_publish_boundary as base                    # noqa: E402
 from app.extensions import db                            # noqa: E402
 from app.models import (                                 # noqa: E402
-    Location, Organization, ReforestationRecord, Request, Site, SiteVisit,
+    AuditLog, Location, Organization, ReforestationRecord, Request, Site, SiteVisit,
     TreeSpecie, User, VisitAssignment,
 )
 from app.utils.organization import ensure_join_token    # noqa: E402
@@ -309,15 +309,40 @@ def run_user_management(app, as_, s, org_id):
     """11 User Management labels; a User's CENRO grants nothing."""
     sa = as_(s.superadmin_id, s.superadmin_name, 'superadmin')
 
-    # a User created with a CENRO is stored without one
     sa.post('/admin/users/create', data={
         'username': 'syn_um_user', 'email_address': 'syn_um_user@example.test',
-        'password': 'Synthetic-pass-1', 'role': 'normal_user',
-        'cenro': 'Urdaneta City'})
+        'password': 'Synthetic-pass-1', 'role': 'normal_user'})
     db.session.remove()
-    made = User.query.filter_by(username='syn_um_user').first()
-    check('11 creating a User never stores a CENRO',
-          made is not None and made.cenro is None, made and made.cenro)
+    check('11 an administrator cannot create a partner account',
+          User.query.filter_by(username='syn_um_user').first() is None)
+
+    # "Mark email verified"
+    new = make_user('syn_um_user')
+    db.session.get(User, new).email_verified = False
+    db.session.commit()
+    url = f'/admin/users/{new}/verify-email'
+
+    def can_sign_in():
+        c = app.test_client()
+        return c.post('/login', data={
+            'username': 'syn_um_user',
+            'password': 'Synthetic-pass-1'}).status_code == 302
+    page = sa.get('/admin/user-management').get_data(as_text=True)
+    check('11 an unverified account shows it and has the action',
+          'Email not verified' in page and url in page)
+    check('11 unverified: cannot sign in', not can_sign_in())
+    as_(s.cenro_admin_id, s.cenro_admin_name, 'admin', 'Urdaneta City').post(url)
+    db.session.remove()
+    check('11 a CENRO administrator cannot mark it',
+          not db.session.get(User, new).email_verified)
+    sa.post(url)
+    sa.post(url)
+    db.session.remove()
+    check('11 marked: can sign in, and audit-logged once',
+          can_sign_in() and AuditLog.query.filter_by(
+              action='mark_email_verified', entity_id=new).count() == 1)
+    check('11 verified accounts do not have the action',
+          url not in sa.get('/admin/user-management').get_data(as_text=True))
 
     # the data error: a leader with users.cenro set
     bad = make_user('syn_um_bad_leader', cenro='Urdaneta City', org_id=org_id,
@@ -354,10 +379,18 @@ def run_user_management(app, as_, s, org_id):
     r_bad = row('syn_um_bad_leader')
     check('11 a User never shows a jurisdiction',
           r_bad and 'CENRO Urdaneta City' not in r_bad, r_bad[:200])
-    check('11 a User with no org shows "Individual"', 'Individual' in row('syn_um_user'))
+    check('11 no org shows "No organization"', 'No organization' in row('syn_um_user'))
+    check('11 "Partner account" is only the filter name',
+          page.count('Partner account') - page.split('id="helpPanel"')[1].count('Partner account') == 1
+          and '<span>Partner account</span>' in page)
+    check('11 the add form has staff roles only',
+          '<option value="normal_user"' not in page)
+    check('11 a profile shows the specific label',
+          'Partner account' not in plain.get('/account').get_data(as_text=True)
+          and 'Partner Org Member' in plain.get('/account').get_data(as_text=True))
     r_sa = row(s.superadmin_name)
     check('11 staff show "—" for partner organization',
-          r_sa and 'Individual' not in r_sa and '&mdash;' in r_sa)
+          r_sa and 'No organization' not in r_sa and '&mdash;' in r_sa)
     r_p = row('syn_um_pending')
     check('11 Pending Member badge is neutral grey',
           'role-pending' in r_p and 'Pending Member' in r_p)
@@ -377,8 +410,6 @@ def run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id):
                        org_status='active', location_id=bacag_id)
     db.session.commit()
     who = {
-        'Individual': (as_(indiv, 'syn_loner_d'), 'You are an Individual'),
-        'Pending Member': (as_(waiting, 'syn_waiting_d'), 'Pending Member'),
         'Partner Org Member': (as_(member, 'syn_tour_member_d'), 'Partner Org Member of'),
         'Partner Org Leader': (as_(leader, 'syn_leader_d'), 'Partner Org Leader of'),
         'Field Officer': (as_(s.officer_id, s.officer_name, 'field_officer',
@@ -391,7 +422,7 @@ def run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id):
                                      'superadmin', None), 'System Administrator'),
     }
     for label, (client, words) in who.items():
-        page = client.get('/dashboard', follow_redirects=True).get_data(as_text=True)
+        page = client.get('/dashboard').get_data(as_text=True)
         steps = tour_steps(page)
         new = tour_steps(page, 'NEW_STEPS')
         check(f'12 {label}: own tour branch, at most 6 steps',
@@ -402,6 +433,11 @@ def run_tour_branches(app, as_, s, indiv, waiting, leader, org_id, bacag_id):
               and all(x.get('v') == 3 for x in new))
         check(f'12 {label}: no "Normal User" in the tour',
               steps is not None and 'Normal User' not in json.dumps(steps))
+    for label, c in (('no organization', as_(indiv, 'syn_loner_d')),
+                     ('pending', as_(waiting, 'syn_waiting_d'))):
+        page = c.get('/my-organization').get_data(as_text=True)
+        check(f'12 {label}: no tour', tour_steps(page) is None
+              and 'helpTourBtn"' not in page.split('<script')[0])
     lp = who['Partner Org Leader'][0].get('/dashboard').get_data(as_text=True)
     check('12 leader tour points at the request queue on the dashboard',
           '"#dash-queue"' in lp and 'id="dash-queue"' in lp)

@@ -16,7 +16,7 @@ from app.services.mailer import email_link, external_url, send_template
 from app.utils.audit import log_action, log_login
 from app.utils.security import password_problem
 from app.utils.timeutil import manila_now
-from app.utils.organization import find_org_by_token
+from app.utils.organization import find_org_by_token, token_from_link
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -32,8 +32,9 @@ def _register_choices():
 
 
 def _render_register(error=None, org=None):
-    """The sign-up page. org is set when the person came through an invite
+    """The sign-up form. org is set when the person came through an invite
     link: the page then names the organization and carries the link's token.
+    Without it, the account is for registering an organization.
     """
     join = ({"name": org.organization_name, "token": org.join_token}
             if org else None)
@@ -47,8 +48,29 @@ INVALID_JOIN_LINK = ("This link no longer works. Ask your leader for the "
                      "new one.")
 
 
+# The only reason to sign up without an invite link.
+REGISTER_ORG = 'organization'
+
+
+@auth_bp.route('/register/invite', methods=['POST'])
+def open_invite():
+    """The invite link pasted on the join-or-register page."""
+    token = token_from_link(request.form.get('invite_link'))
+    if token is None:
+        return render_template('Registerstart.html', error=INVALID_JOIN_LINK)
+    return redirect(url_for('organization.join_page', token=token))
+
+
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
+    """
+    Two ways in, no open sign-up: an invite link (a pending member), or
+    registering an organization (no organization until the CENRO approves
+    the application, which is filled in after signing in).
+    """
+    if session.get('user_id'):
+        return redirect(url_for('dashboard.index'))
+    purpose = request.values.get('purpose')
     if request.method == 'POST':
         username = request.form.get('username', '').strip().lower()
         email_address = request.form.get('email_address', '').strip().lower()
@@ -63,7 +85,10 @@ def register():
         if join_token:
             org = find_org_by_token(join_token)
             if org is None:
-                return _render_register(INVALID_JOIN_LINK)
+                return render_template('Registerstart.html',
+                                       error=INVALID_JOIN_LINK)
+        elif purpose != REGISTER_ORG:
+            return redirect(url_for('auth.register'))
 
         if not username or not password or not email_address:
             return _render_register("Please fill in all required fields!", org)
@@ -112,11 +137,14 @@ def register():
 
         _send_verification(new_user)
         flash("Almost done. We sent a link to your email address. Open it to "
-              "verify your account, then sign in. Check your spam folder too.",
-              "success")
+              "verify your account, then sign in"
+              + ("" if org else " to register your organization")
+              + ". Check your spam folder too.", "success")
         return redirect(url_for('auth.login'))
 
-    return _render_register()
+    if purpose == REGISTER_ORG:
+        return _render_register()
+    return render_template('Registerstart.html', error=None)
 
 
 @auth_bp.route('/login', methods=['GET', 'POST'])

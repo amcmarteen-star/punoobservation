@@ -64,7 +64,7 @@ def run(app):
 
     pages = {
         'Recommendations': citizen.get('/recommendations').get_data(as_text=True),
-        'Register': guest.get('/register').get_data(as_text=True),
+        'Register': guest.get('/register?purpose=organization').get_data(as_text=True),
         'My Account': citizen.get('/account').get_data(as_text=True),
         'New Request': mem.get('/requests').get_data(as_text=True),
     }

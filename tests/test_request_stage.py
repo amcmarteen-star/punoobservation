@@ -550,8 +550,8 @@ def run_groups(cenro):
     needs = allp[allp.find('data-group="needs"'):allp.find('data-group="org"')]
     check('17 actionable rows say "Review"',
           want['needs'] == 0 or re.search(r'class="req-open"\s*>Review', needs))
-    check('17 requested by shows the org name or "Individual"',
-          'Individual' in allp or 'Synthetic' in allp)
+    check('17 requested by shows the org name or "No organization"',
+          'No organization' in allp or 'Synthetic' in allp)
     check('17 # column is marked narrow and muted',
           '<th class="req-id">#</th>' in allp and 'num-cell req-id' in allp)
     check('17 search covers every group (rows carry their org and id)',

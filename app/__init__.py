@@ -344,7 +344,9 @@ def create_app():
     @click.argument("username")
     @click.argument("email")
     @click.argument("password")
-    @click.option("--role", default="admin", help="Role: admin, field_officer, normal_user")
+    @click.option("--role", default="admin",
+                  type=click.Choice(["admin", "field_officer", "superadmin"]),
+                  help="Staff only. Others join or register an organization.")
     def create_user(username, email, password, role):
         """Creates a user account directly from terminal."""
         from app.models import User

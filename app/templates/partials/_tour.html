@@ -1,6 +1,7 @@
 {# First-time tour, built on Driver.js (static/vendor/driverjs, MIT).
 
-   Included from Base.html for signed-in users. It starts by itself on
+   Included from Base.html for signed-in users, except those with no
+   active membership (needs_org): their one page explains itself. It starts by itself on
    the Dashboard while users.tour_completed_at is empty (tour_due, set in
    app/__init__.py), and the "Take the tour" button in the help panel
    replays it on any page. Finishing or closing it calls
@@ -20,17 +21,13 @@
   the FAQ (press ?). "v": 3 marks a step added or rewritten in version 3:
   someone who finished an older tour sees only those, once (tour_mode).
   The branch follows what the person's screen shows:
-    Individual          normal user, no organization
-    Pending Member      asked to join, not approved yet
     Partner Org Member  active member
     Partner Org Leader  active leader
 #}
 {% set org_name = my_org.organization_name if my_org else '' %}
 {% if role == 'normal_user' or not role %}
-  {% if org_status == 'pending' %}{% set branch = 'pending' %}
-  {% elif org_role == 'leader' and org_status == 'active' %}{% set branch = 'leader' %}
-  {% elif org_status == 'active' %}{% set branch = 'member' %}
-  {% else %}{% set branch = 'individual' %}{% endif %}
+  {% if org_role == 'leader' %}{% set branch = 'leader' %}
+  {% else %}{% set branch = 'member' %}{% endif %}
 {% elif role == 'field_officer' %}{% set branch = 'officer' %}
 {% elif role == 'admin' and session.cenro %}{% set branch = 'cenro' %}
 {% elif role == 'admin' %}{% set branch = 'provincial' %}
@@ -40,45 +37,7 @@
    "title": "Help on every page",
    "text": "Press ? for answers about the page you are on. You can replay this tour from there."} %}
 
-{% if branch == 'individual' %}
-{% set steps = [
-  {"title": "Welcome, " ~ session.username ~ "!",
-   "text": "You are an Individual: not in a partner organization yet. This tour takes about a minute."},
-  {"element": ".dash-tiles", "v": 3,
-   "title": "Your barangay in numbers",
-   "text": "Sites, seedlings and survival for your barangay. Click a number to see it on the map."},
-  {"element": nav|format(url_for('dashboard.gis_map')), "in_menu": true, "v": 3,
-   "title": "Interactive GIS Map",
-   "text": "Every site on a map. Search a place or a site from the toolbar."},
-  {"element": nav|format(url_for('dashboard.requests_page')), "in_menu": true, "v": 3,
-   "title": "Requesting a site",
-   "text": "Only partner organization members can request a site. Ask an organization's leader for an invite link."},
-  {"element": ".topbar-account", "v": 3,
-   "title": "My Account",
-   "text": "Set your barangay and contact details. They fill your dashboard and your forms."},
-  help_step,
-] %}
-{% elif branch == 'pending' %}
-{% set steps = [
-  {"title": "Welcome, " ~ session.username ~ "!",
-   "text": "You asked to join " ~ org_name ~ ". You are a Pending Member until its leader approves you."},
-  {"element": ".notif-bell-btn", "v": 3,
-   "title": "You will be told",
-   "text": "A notification arrives when your leader approves you. Then you can request sites."},
-  {"element": ".dash-tiles", "v": 3,
-   "title": "Your barangay for now",
-   "text": "Until you are approved, the dashboard shows your barangay. Click a number to see it on the map."},
-  {"element": nav|format(url_for('dashboard.gis_map')), "in_menu": true, "v": 3,
-   "title": "Interactive GIS Map",
-   "text": "Every site on a map. Search a place or a site from the toolbar."},
-  {"element": ".topbar-account", "v": 3,
-   "title": "My Account",
-   "text": "Set your barangay and contact details. They fill your dashboard and your forms."},
-  {"element": "#helpOpenBtn",
-   "title": "Waiting too long?",
-   "text": "Press ? for what to do. You can replay this tour from there."},
-] %}
-{% elif branch == 'member' %}
+{% if branch == 'member' %}
 {% set steps = [
   {"title": "Welcome, " ~ session.username ~ "!",
    "text": "You are a Partner Org Member of " ~ org_name ~ ". This tour takes about a minute."},
@@ -176,10 +135,10 @@
    "text": "You are a System Administrator. This tour takes about a minute."},
   {"element": nav|format(url_for('admin.user_management')), "in_menu": true, "v": 3,
    "title": "User Management",
-   "text": "System role and partner organization are separate. Only staff have a jurisdiction."},
+   "text": "Add staff, reset passwords, and verify an email that never arrived."},
   {"element": nav|format(url_for('admin.reference_dataset')), "in_menu": true,
    "title": "Reference Dataset",
-   "text": "Import the DENR contract Excel files. Importing again updates sites instead of copying them."},
+   "text": "Import the DENR contract Excel files. Import each file once: a second import can add planting records twice."},
   {"element": nav|format(url_for('admin.audit_log')), "in_menu": true,
    "title": "Audit Log",
    "text": "A permanent record of sign-ins and important actions."},

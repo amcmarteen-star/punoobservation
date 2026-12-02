@@ -293,7 +293,7 @@ active_page = 'users' %} {% block extra_head %}
         <button type="button" role="menuitem" data-value="superadmin"><span>System Administrator</span><span class="um-filter-count"></span></button>
         <button type="button" role="menuitem" data-value="admin"><span>CENRO / Provincial Administrator</span><span class="um-filter-count"></span></button>
         <button type="button" role="menuitem" data-value="field_officer"><span>Field Officer</span><span class="um-filter-count"></span></button>
-        <button type="button" role="menuitem" data-value="normal_user"><span>User</span><span class="um-filter-count"></span></button>
+        <button type="button" role="menuitem" data-value="normal_user"><span>Partner account</span><span class="um-filter-count"></span></button>
       </div>
     </div>
   </div>
@@ -312,7 +312,7 @@ active_page = 'users' %} {% block extra_head %}
     <thead>
       <tr>
         <th>User</th>
-        <th>System role</th>
+        <th>Role</th>
         <th>Partner organization<span class="um-org-note">Leaders are appointed by CENRO on the organization page.</span></th>
         <th>Jurisdiction</th>
         <th>Status</th>
@@ -335,10 +335,11 @@ active_page = 'users' %} {% block extra_head %}
                 {% if u.user_id == session.user_id %}<span class="um-you">You</span>{% endif %}
               </span>
               <span class="um-identity-sub">{{ u.email_address }}</span>
+              {% if not u.email_verified %}<span class="um-identity-sub"><strong>Email not verified</strong></span>{% endif %}
             </span>
           </div>
         </td>
-        <td data-label="System role">
+        <td data-label="Role">
           <span class="um-role {% if u.role in ['admin', 'superadmin'] %}role-admin{% elif u.role == 'field_officer' %}role-officer{% else %}role-user{% endif %}">{{ user_role_label(u) }}</span>
         </td>
         <td data-label="Partner organization">
@@ -399,6 +400,13 @@ active_page = 'users' %} {% block extra_head %}
               >
                 Reset password
               </button>
+              {% if not u.email_verified %}
+              <form method="POST" action="{{ url_for('admin.mark_email_verified', user_id=u.user_id) }}"
+                    onsubmit="return confirm({{ ('Mark the email of ' ~ u.username ~ ' as verified? Do this only if you know the address is theirs.')|tojson|forceescape }});">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" role="menuitem">Mark email verified</button>
+              </form>
+              {% endif %}
               <div class="um-row-menu-sep"></div>
               {% if u.is_active %}
               <button
@@ -737,7 +745,6 @@ active_page = 'users' %} {% block extra_head %}
           <label for="um-role">Role</label>
           <select id="um-role" name="role">
             <option value="field_officer">Field Officer</option>
-            <option value="normal_user">User</option>
             {% if is_super %}
             <option value="admin">Administrator (CENRO or Provincial, by jurisdiction)</option>
             <option value="superadmin">System Administrator</option>
@@ -763,13 +770,10 @@ active_page = 'users' %} {% block extra_head %}
 
         <div class="um-field" id="um-cenro-na" hidden>
           <label>Jurisdiction</label>
-          <p class="form-text mb-0" id="um-cenro-na-admin">
+          <p class="form-text mb-0">
             A system administrator has no jurisdiction. The role covers user
             accounts, the reference dataset and the audit log across the whole
             system, and never reviews or publishes anything for one office.
-          </p>
-          <p class="form-text mb-0" id="um-cenro-na-user" hidden>
-            A User has no jurisdiction. Only staff are held to a CENRO.
           </p>
         </div>
         {% endif %}
@@ -800,8 +804,8 @@ active_page = 'users' %} {% block extra_head %}
   // Jurisdiction applies to staff only: field officers and administrators.
   //
   // create_field_officer() already forces cenro = None for a System
-  // Administrator and a User, so this only stops the form asking for
-  // something it will throw away.
+  // Administrator, so this only stops the form asking for something it
+  // will throw away.
   (function () {
     const role = document.getElementById("um-role");
     const field = document.getElementById("um-cenro-field");
@@ -810,12 +814,9 @@ active_page = 'users' %} {% block extra_head %}
     if (!role || !field || !note || !select) return;
 
     function sync() {
-      const isSystemAdmin = role.value === "superadmin";
-      const none = isSystemAdmin || role.value === "normal_user";
+      const none = role.value === "superadmin";
       field.hidden = none;
       note.hidden = !none;
-      document.getElementById("um-cenro-na-admin").hidden = !isSystemAdmin;
-      document.getElementById("um-cenro-na-user").hidden = isSystemAdmin;
       // disabled fields are not submitted, so nothing stale is posted
       select.disabled = none;
       if (none) select.value = "";

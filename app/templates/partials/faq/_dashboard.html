@@ -30,7 +30,7 @@
     <p>Click a number to jump to your to-do list.</p>
     {% else %}
     <ul>
-      <li><strong>Sites:</strong> official sites {% if org_status == 'active' %}of your organization{% else %}in your barangay{% endif %}.</li>
+      <li><strong>Sites:</strong> official sites of your organization.</li>
       <li><strong>Seedlings (contracted):</strong> seedlings in those sites' contracts.</li>
       <li><strong>Survival:</strong> the average survival from approved monitoring reports. The target is {{ threshold }}%.</li>
     </ul>
@@ -43,12 +43,7 @@
 <details class="faq-item">
   <summary>Whose sites does the map show?</summary>
   <div class="faq-answer">
-    {% if org_status == 'active' %}
     <p>Your organization's sites. Sites in your own barangay have a dark ring.</p>
-    {% else %}
-    <p>The sites in your barangay. Set or change your barangay in <a href="{{ url_for('dashboard.my_account') }}#barangay">My Account</a>.</p>
-    {% endif %}
-    <p>Once you are an approved member of an organization, the map shows its sites instead.</p>
   </div>
 </details>
 {% endif %}

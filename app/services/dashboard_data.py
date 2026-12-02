@@ -71,7 +71,7 @@ def _plural(n, word):
 
 
 def story_for(fig, where):
-    """One sentence about the figures. `where` reads like 'in Bacag, Villasis'."""
+    """One sentence about the figures. `where` reads like 'for X Association'."""
     if fig['sites'] == 0:
         return f"No reforestation sites {where} yet."
     if fig['survival'] is None:
@@ -163,51 +163,34 @@ def _timeline_for(user):
 # ----------------------------------------------------------------------
 
 def member_context(user):
-    """Individuals and pending members: their barangay. Active members:
-    their organization's official sites. The species card and the map are
-    always the barangay."""
+    """An active member's dashboard: their organization's official sites.
+    The species card is for their own barangay."""
     barangay = _barangay(user)
-    org = None
-    if user.organization_id and user.org_status == 'active':
-        org = db.session.get(Organization, user.organization_id)
-
-    if org is not None:
-        ids = official_site_ids(Site.organization_id == org.organization_id)
-        fig = site_figures(ids)
-        where = f"for {org.organization_name}"
-        scope = 'organization'
-    else:
-        ids = (official_site_ids(Site.location_id == barangay.location_id)
-               if barangay else [])
-        fig = site_figures(ids)
-        where = (f"in {barangay.barangay}, {barangay.municipality}"
-                 if barangay else "")
-        scope = 'barangay'
+    org = db.session.get(Organization, user.organization_id)
+    ids = official_site_ids(Site.organization_id == org.organization_id)
+    fig = site_figures(ids)
+    where = f"for {org.organization_name}"
 
     species = None
     if barangay is not None:
         species = recommend_for_location(barangay, top_k=3)
 
-    # The map section shows the same sites as the tiles: the organization's
-    # for an active member (own barangay highlighted), else the barangay's.
-    map_points = _points(ids, barangay.location_id
-                         if org is not None and barangay else None)
+    # The map section shows the same sites as the tiles, with the member's
+    # own barangay highlighted.
+    map_points = _points(ids, barangay.location_id if barangay else None)
     map_section = {
-        'title': ("Your organization's sites" if org is not None
-                  else "Sites in your barangay"),
-        'figures': site_figures(ids),
+        'title': "Your organization's sites",
+        'figures': fig,
         'unmapped': len(ids) - sum(p['count'] for p in map_points),
-        'shown': org is not None or barangay is not None,
     }
 
     req, timeline = _timeline_for(user)
     return {
-        'scope': scope,
         'org': org,
         'barangay': barangay,
         'figures': fig,
         'kpis': tiles_for(fig),
-        'story': story_for(fig, where) if barangay or org else None,
+        'story': story_for(fig, where),
         'request': req,
         'timeline': timeline,
         'species': species,

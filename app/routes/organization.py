@@ -7,8 +7,6 @@ their account, not from the URL.
 The rules are in app/utils/organization.py.
 """
 
-import re
-
 from flask import (
     Blueprint, render_template, request, redirect, url_for, session, flash,
     abort,
@@ -35,7 +33,7 @@ from app.utils.organization import (
     can_act_on, can_appoint_leaders, can_approve, can_view,
     clear_membership, ensure_join_token, find_org_by_token,
     has_active_leader, needs_organization, is_active_leader_of, is_last_active_leader, is_provincial,
-    new_join_token,
+    new_join_token, token_from_link,
 )
 
 org_bp = Blueprint('organization', __name__)
@@ -127,12 +125,11 @@ def no_org():
 @login_required
 def open_invite():
     """A pasted invite link, or only its last part."""
-    text = (request.form.get('invite_link') or '').strip()
-    match = re.search(r'(?:/join/|^)([A-Za-z0-9_-]+)/?(?:[?#].*)?$', text)
-    if not match:
+    token = token_from_link(request.form.get('invite_link'))
+    if token is None:
         flash(INVALID_LINK, "danger")
         return redirect(url_for('organization.no_org'))
-    return redirect(url_for('organization.join_page', token=match.group(1)))
+    return redirect(url_for('organization.join_page', token=token))
 
 
 @org_bp.route('/join/<token>')

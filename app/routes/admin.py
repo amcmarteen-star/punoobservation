@@ -51,7 +51,7 @@ admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 @superadmin_required
 def create_field_officer():
     """
-    Create a user account.
+    Create a staff account.
 
     TWO RULES:
       1. Only a superadmin may create an admin or another superadmin.
@@ -74,7 +74,9 @@ def create_field_officer():
         flash(problem, "danger")
         return redirect(url_for('admin.user_management'))
 
-    VALID_ROLES = ('superadmin', 'admin', 'field_officer', 'normal_user')
+    # Staff only. Everyone else joins through an invite link or registers
+    # an organization.
+    VALID_ROLES = ('superadmin', 'admin', 'field_officer')
     if role not in VALID_ROLES:
         flash("Invalid role.", "danger")
         return redirect(url_for('admin.user_management'))
@@ -100,9 +102,7 @@ def create_field_officer():
         cenro = current_cenro()
 
     # A superadmin has no CENRO by definition - they oversee all of them.
-    # A User (normal_user) has no jurisdiction either: only staff are held
-    # to a CENRO, so a CENRO on a User is never stored.
-    if role in ('superadmin', 'normal_user'):
+    if role == 'superadmin':
         cenro = None
 
     # The jurisdiction must be a real CENRO.
@@ -479,6 +479,25 @@ def deactivate_user(user_id):
 def reactivate_user(user_id):
     """Let a deactivated account sign in again."""
     return _set_user_active(user_id, True)
+
+
+@admin_bp.route('/users/<int:user_id>/verify-email', methods=['POST'])
+@superadmin_required
+def mark_email_verified(user_id):
+    """For a sign-up whose verification email never arrived, or a server
+    that sends none. The administrator vouches for the address."""
+    user = User.query.get_or_404(user_id)
+    if user.email_verified:
+        flash(f"The email of '{user.username}' is already verified.",
+              "warning")
+        return redirect(url_for('admin.user_management'))
+    user.email_verified = True
+    log_action('mark_email_verified', 'users', user.user_id,
+               f"Marked the email of '{user.username}' "
+               f"({user.email_address}) as verified")
+    db.session.commit()
+    flash(f"'{user.username}' can sign in now.", "success")
+    return redirect(url_for('admin.user_management'))
 
 
 def _user_work_counts(user):

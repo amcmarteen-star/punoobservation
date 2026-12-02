@@ -51,7 +51,7 @@
                     <span>Back to home</span>
                 </a>
                 <h1>Create account</h1>
-                <p class="lg-sub">Request access to the reforestation platform.</p>
+                <p class="lg-sub">{% if join %}To join {{ join.name }}.{% else %}To register your organization.{% endif %}</p>
 
                 {% if error %}
                     <p class="form-alert" role="alert">
@@ -76,8 +76,11 @@
                 <form action="{{ url_for('auth.register') }}" method="POST" id="register_form">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if join %}
-                    <p class="lg-hint">Joining <strong>{{ join.name }}</strong>. Your leader approves your account after you sign up.</p>
+                    <p class="lg-hint">Joining <strong>{{ join.name }}</strong>. The organization approves you after you sign up.</p>
                     <input type="hidden" name="join_token" value="{{ join.token }}">
+                    {% else %}
+                    <p class="lg-hint">First your account. After you sign in, you fill in the organization's details and your CENRO checks them.</p>
+                    <input type="hidden" name="purpose" value="organization">
                     {% endif %}
                     {# Two steps in one form: the account first, then where the
                        person is and who they are with. Both are sent together
@@ -105,7 +108,7 @@
                             <label for="email_address">Email address</label>
                             <div class="lg-input">
                                 <input type="email" name="email_address" id="email_address"
-                                       placeholder="yourname@denr.gov.ph"
+                                       placeholder="yourname@example.com"
                                        autocomplete="email"
                                        autocapitalize="none" spellcheck="false"
                                        value="{{ form.get('email_address', '') }}"
@@ -172,7 +175,7 @@
                     </fieldset>
                 </form>
 
-                <p class="lg-register">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+                <p class="lg-register">Already have an account? <a href="{{ url_for('auth.login', next=url_for('organization.join_page', token=join.token) if join else url_for('registration.register')) }}">Log in</a></p>
             </div>
         </main>
     </div>

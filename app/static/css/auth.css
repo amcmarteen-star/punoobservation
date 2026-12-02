@@ -413,3 +413,10 @@ html:has(> body.lg-body) { height: 100%; scrollbar-gutter: auto; }
     cursor: pointer;
 }
 .lg-step-back:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* Join or register: the two ways to an account. */
+.lg-choice { padding: 1rem 0 1.25rem; border-top: 1px solid rgba(238, 247, 241, 0.18); }
+.lg-choice h2 { margin: 0 0 0.3rem; font-size: 1.1rem; font-weight: 700; color: inherit; }
+.lg-choice .lg-hint { margin: 0 0 0.9rem; }
+.lg-choice-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.lg-note a { color: #7fd0a2; }

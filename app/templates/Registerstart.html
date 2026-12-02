@@ -1,0 +1,87 @@
+{% from 'partials/_assets.html' import asset_v %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0d3632">
+    <title>Join or register - PuNoObservation</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicon-32.png', v=asset_v) }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/apple-touch-icon.png', v=asset_v) }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_v) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css', v=asset_v) }}">
+</head>
+{# The way to a new account. There is no open sign-up: a person joins an
+   organization through its invite link, or registers one. #}
+<body class="lg-body">
+    <span class="lg-orb o1" aria-hidden="true"></span>
+    <span class="lg-orb o2" aria-hidden="true"></span>
+    <span class="lg-orb o3" aria-hidden="true"></span>
+    <span class="lg-orb o4" aria-hidden="true"></span>
+
+    <div class="lg-card is-signup">
+        <aside class="lg-art">
+            <svg class="lg-wave" viewBox="0 0 700 800" preserveAspectRatio="none" aria-hidden="true">
+                <path fill="#ffffff" d="M0 0 H560 C640 70 690 170 690 300 C690 430 575 470 575 560 C575 660 640 720 650 800 H0 Z"/>
+            </svg>
+            <a href="{{ url_for('dashboard.home') }}" class="lg-brand">
+                <span style="color:inherit">PuNo</span><span>Observation</span>
+            </a>
+            <div class="lg-figure" aria-hidden="true">
+                <span class="lg-dot d1"></span>
+                <span class="lg-dot d2"></span>
+                <span class="lg-dot d3"></span>
+                <span class="lg-dot d4"></span>
+                <div class="lg-ring">
+                    <img src="{{ url_for('static', filename='images/finallogo.png', v=asset_v) }}" alt="" width="249" height="311">
+                </div>
+            </div>
+            <p class="lg-foot">&copy; 2026 PuNoObservation &middot; Eastern Pangasinan</p>
+        </aside>
+
+        <main class="lg-form-side">
+            <div>
+                <a href="{{ url_for('dashboard.home') }}" class="lg-back">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    <span>Back to home</span>
+                </a>
+                <h1>Join or register</h1>
+                <p class="lg-sub">Accounts are for members of an organization.</p>
+
+                {% if error %}
+                <p class="form-alert" role="alert">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                    <span>{{ error }}</span>
+                </p>
+                {% endif %}
+
+                <section class="lg-choice" aria-labelledby="choice-join">
+                    <h2 id="choice-join">Join with an invite link</h2>
+                    <p class="lg-hint">Ask your organization's leader for the link.</p>
+                    <form method="POST" action="{{ url_for('auth.open_invite') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="lg-field">
+                            <label for="invite_link">Invite link</label>
+                            <div class="lg-input">
+                                <input type="text" id="invite_link" name="invite_link" placeholder="Paste the link here" autocomplete="off" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="lg-submit">Open the link</button>
+                    </form>
+                </section>
+
+                <section class="lg-choice" aria-labelledby="choice-register">
+                    <h2 id="choice-register">Register an organization</h2>
+                    <p class="lg-hint">For leaders. Your organization may already be recorded: you can say it is yours. Your CENRO checks your proof of registration.</p>
+                    <a class="lg-submit lg-choice-link" href="{{ url_for('auth.register', purpose='organization') }}">Register an organization</a>
+                </section>
+
+                <p class="lg-register">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+                <p class="lg-note">No account is needed for the <a href="{{ url_for('dashboard.gis_map') }}">map</a> and the <a href="{{ url_for('dashboard.recommendations') }}">species recommendations</a>.</p>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

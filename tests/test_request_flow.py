@@ -399,7 +399,7 @@ def run(app, s):
     r = guest.post('/register', data={
         'username': 'new_resident', 'email_address': 'new@synthetic.test',
         'password': PASSWORD, 'confirmPassword': PASSWORD,
-        'location_id': str(bacag.location_id), 'organization_id': '',
+        'location_id': str(bacag.location_id), 'purpose': 'organization',
     })
     base.fresh()
     user = User.query.filter_by(username='new_resident').first()

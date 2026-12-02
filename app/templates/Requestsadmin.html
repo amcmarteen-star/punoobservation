@@ -379,13 +379,13 @@ active_page = 'review_requests' %} {% block extra_head %}
           data-request="{{ r.request_id }}"
           aria-expanded="false"
           tabindex="0"
-          data-search="{{ ((r.requester.username if r.requester else '') ~ ' ' ~ (r.location.barangay if r.location else '') ~ ' ' ~ (r.location.municipality if r.location else '') ~ ' ' ~ (r.description or '') ~ ' ' ~ (r.request_type or '') ~ ' ' ~ (r.organization.organization_name if r.organization else 'individual') ~ ' ' ~ r.request_id)|lower|e }}"
+          data-search="{{ ((r.requester.username if r.requester else '') ~ ' ' ~ (r.location.barangay if r.location else '') ~ ' ' ~ (r.location.municipality if r.location else '') ~ ' ' ~ (r.description or '') ~ ' ' ~ (r.request_type or '') ~ ' ' ~ (r.organization.organization_name if r.organization else 'no organization') ~ ' ' ~ r.request_id)|lower|e }}"
         >
           <td class="num-cell req-id">{{ r.request_id }}</td>
           <td>
             {% if r.requester %}
             <div class="fw-semibold">{{ r.requester.username }}</div>
-            <div class="req-cell-secondary">{{ r.organization.organization_name if r.organization else 'Individual' }}</div>
+            <div class="req-cell-secondary">{{ r.organization.organization_name if r.organization else 'No organization' }}</div>
             {% else %} &mdash; {% endif %}
           </td>
           <td>

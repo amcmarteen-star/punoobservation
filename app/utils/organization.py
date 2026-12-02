@@ -16,6 +16,7 @@ The CENRO admin and the provincial admin may also approve members, but
 only while the organization has no active leader.
 """
 
+import re
 import secrets
 
 from app.extensions import db
@@ -39,6 +40,14 @@ def find_org_by_token(token):
     if not token:
         return None
     return Organization.query.filter_by(join_token=token).first()
+
+
+def token_from_link(text):
+    """The token in a pasted invite link, or in only its last part. None
+    when the text is neither."""
+    match = re.search(r'(?:/join/|^)([A-Za-z0-9_-]+)/?(?:[?#].*)?$',
+                      (text or '').strip())
+    return match.group(1) if match else None
 
 
 def is_provincial(user):
@@ -127,7 +136,6 @@ NO_ORG_ENDPOINTS = {
     'dashboard.delete_notification', 'dashboard.mark_all_notifications_read',
     # past requests, read only
     'dashboard.request_detail', 'dashboard.request_document',
-    'dashboard.tour_done',
 }
 
 
@@ -142,8 +150,8 @@ def needs_organization(user):
 STAFF_ROLES = ('admin', 'superadmin', 'field_officer')
 
 REQUEST_BLOCK_TEXT = {
-    'individual': "Only organization members can request sites. Ask your "
-                  "organization leader for an invite link.",
+    'no_org': "Only organization members can request sites. Join or "
+              "register an organization first.",
     'pending': "You can request sites once your leader approves you. "
                "Check that your email is verified, then remind your leader.",
     'staff_admin': "Staff create sites from approved requests.",
@@ -159,7 +167,7 @@ def request_block(user):
     a request. Staff never send one: they create sites directly.
     """
     if user is None:
-        return ('individual', REQUEST_BLOCK_TEXT['individual'])
+        return ('no_org', REQUEST_BLOCK_TEXT['no_org'])
     if user.role in STAFF_ROLES:
         code = ('staff_field' if user.role == 'field_officer'
                 else 'staff_admin')
@@ -168,7 +176,7 @@ def request_block(user):
         return None
     if user.organization_id and user.org_status == 'pending':
         return ('pending', REQUEST_BLOCK_TEXT['pending'])
-    return ('individual', REQUEST_BLOCK_TEXT['individual'])
+    return ('no_org', REQUEST_BLOCK_TEXT['no_org'])
 
 
 def clear_membership(user):

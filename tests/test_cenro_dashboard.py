@@ -508,7 +508,7 @@ def run_roles():
     check('roles: system labels',
           [r(None), r('normal_user'), r('field_officer'), r('admin', 'X'),
            r('admin'), r('superadmin')] ==
-          ['Guest', 'User', 'Field Officer', 'CENRO Administrator',
+          ['Guest', 'Partner account', 'Field Officer', 'CENRO Administrator',
            'Provincial Administrator', 'System Administrator'])
     org = 'San Vicente Farmers Assoc.'
     check('roles: positions carry the org name',
@@ -517,7 +517,7 @@ def run_roles():
            o('normal_user', 'member', 'pending', org)] ==
           [f'Partner Org Leader · {org}', f'Partner Org Member · {org}',
            f'Pending Member · {org}'])
-    check('roles: no org is Individual', o('normal_user', None, None) == 'Individual')
+    check('roles: no org is "No organization"', o('normal_user', None, None) == 'No organization')
     check('roles: staff have no org position', o('admin', 'leader', 'active', 'X') is None)
 
 
