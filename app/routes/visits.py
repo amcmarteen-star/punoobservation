@@ -741,10 +741,12 @@ def review_visit(visit_id):
         # the seedlings actually planted: what later survival rates need
         if visit.seedlings_planted:
             record = (ReforestationRecord.query.filter_by(site_id=site.site_id)
-                      .order_by(ReforestationRecord.date_planted.desc()).first())
+                      .order_by(ReforestationRecord.date_planted.desc().nullslast())
+                      .first())
             if record:
                 record.actual_quantity_planted = visit.seedlings_planted
                 record.date_planted = visit.date_planted
+                record.date_planted_unknown = visit.date_planted is None
             else:
                 # kept on the visit, but survival rates cannot use it
                 flash("This site has no planting record, so the seedlings "

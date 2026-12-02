@@ -339,6 +339,38 @@ def _get_or_create_organization(name, cenro=None):
     return org
 
 
+def _imported_planting(site, tree_id, contract_date, target, actual,
+                       was_undated):
+    """
+    The planting record this contract row already made, or None.
+
+    With a contract date: the record of that date. Otherwise the record of
+    the same quantities, whatever its date: the file repeats a contract on
+    two sheets, sometimes without its date. Survival and its validation
+    date are not compared, because an approved monitoring report changes
+    them on the record.
+
+    A date that arrives later is written on the record that had none, or
+    that an older import dated with the day of the import (was_undated).
+    """
+    rows = (ReforestationRecord.query
+            .filter_by(site_id=site.site_id, tree_id=tree_id)
+            .order_by(ReforestationRecord.record_id).all())
+    same = [r for r in rows if (r.target_quantity, r.actual_quantity_planted)
+            == (target, actual)]
+    if contract_date is None:
+        return same[0] if same else None
+    for r in rows:
+        if r.date_planted == contract_date:
+            return r
+    for r in same:
+        if r.date_planted_unknown or was_undated:
+            r.date_planted = contract_date
+            r.date_planted_unknown = False
+            return r
+    return None
+
+
 def _get_placeholder_tree_specie():
     """
     ReforestationRecord.tree_id is NOT NULL, but species matching
@@ -875,6 +907,10 @@ def import_denr_data():
                 # upsert by site_code when we have one, otherwise always create new
                 site = Site.query.filter_by(site_code=site_code).first() if site_code else None
                 is_new_site = site is None
+                # imported before, when its contract had no date
+                was_undated = (not is_new_site
+                               and site.date_contract_executed is None
+                               and site.source_request_id is None)
 
                 if is_new_site:
                     site = Site(
@@ -928,21 +964,19 @@ def import_denr_data():
                 # --- reforestation record (seedlings + survival rate) ---
                 target_qty = _to_int(row.get('NO. OF SEEDLINGS TO BE PLANTED'))
                 if target_qty:
-                    date_planted = date_executed or dt.utcnow().date()
-
-                    existing_record = ReforestationRecord.query.filter_by(
-                        site_id=site.site_id,
-                        tree_id=placeholder_tree.tree_id,
-                        date_planted=date_planted
-                    ).first()
+                    actual_qty = _to_int(row.get('NO. OF SEEDLINGS PLANTED'))
+                    existing_record = _imported_planting(
+                        site, placeholder_tree.tree_id, date_executed,
+                        target_qty, actual_qty, was_undated)
 
                     if not existing_record:
                         record = ReforestationRecord(
                             site_id=site.site_id,
                             tree_id=placeholder_tree.tree_id,
-                            date_planted=date_planted,
+                            date_planted=date_executed,
+                            date_planted_unknown=date_executed is None,
                             target_quantity=target_qty,
-                            actual_quantity_planted=_to_int(row.get('NO. OF SEEDLINGS PLANTED')),
+                            actual_quantity_planted=actual_qty,
                             survival_rate=_to_percent(row.get('SURVIVAL RATE ON THE 3RD YEAR')),
                             date_validated=_parse_date(
                                 row.get('DATE OF PERFORMANCE VALIDATION REPORT (IAC REPORT)')

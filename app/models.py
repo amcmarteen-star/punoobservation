@@ -280,7 +280,11 @@ class ReforestationRecord(db.Model):
     record_id = db.Column(db.Integer, primary_key=True)
     site_id = db.Column(db.Integer, db.ForeignKey('site.site_id'), nullable=False)
     tree_id = db.Column(db.Integer, db.ForeignKey('tree_specie.tree_id'), nullable=False)
-    date_planted = db.Column(db.Date, nullable=False)
+    # None when the source gave no date; date_planted_unknown is then True.
+    # Never filled with the day of the import.
+    date_planted = db.Column(db.Date, nullable=True)
+    date_planted_unknown = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false())
     target_quantity = db.Column(db.Integer, nullable=False)
     actual_quantity_planted = db.Column(db.Integer, nullable=True)
     survival_rate = db.Column(db.Float, nullable=True)

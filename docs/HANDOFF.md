@@ -79,6 +79,18 @@ Baseline coverage per species:
 - **Never re-import the contract file on a database that already has it
   (adds duplicate planting records).**
 
+## Planting records added twice
+
+- A contract with no date used to get the day of the import as its planting
+  date, so importing the file again added the record again. The import now
+  stores no date and sets `date_planted_unknown` (migration `d2a7e4c9b1f6`),
+  and finds the earlier record by site, species and quantities.
+- On a database imported before that, run
+  `python -m scripts.tools.remove_duplicate_plantings` once. It is a dry run
+  until `--apply`. The audit log (`delete_duplicate_planting`) keeps every
+  deleted row's values.
+- Rows imported before the fix keep the import day as their planting date.
+
 ## Accounts
 
 - There is no open sign-up and no individual user. A partner account comes

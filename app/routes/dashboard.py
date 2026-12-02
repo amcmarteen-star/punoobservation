@@ -2388,7 +2388,7 @@ def submit_report():
     record = (
         ReforestationRecord.query
         .filter_by(site_id=site.site_id)
-        .order_by(ReforestationRecord.date_planted.desc())
+        .order_by(ReforestationRecord.date_planted.desc().nullslast())
         .first()
     )
     if record is None:
