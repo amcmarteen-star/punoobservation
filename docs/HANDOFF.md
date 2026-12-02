@@ -89,7 +89,22 @@ Baseline coverage per species:
   `python -m scripts.tools.remove_duplicate_plantings` once. It is a dry run
   until `--apply`. The audit log (`delete_duplicate_planting`) keeps every
   deleted row's values.
+- A near-duplicate (the same planting, but one row lacks a value) is listed
+  with the command that merges it: `--merge KEEP REMOVE`, by record ID. The
+  contract data has one, at site code `23-015546-0004-0050` (Alibeng).
 - Rows imported before the fix keep the import day as their planting date.
+
+## Test organizations counted as real
+
+- "Lorem Ipsum Upland" and "Lorem Ipsum Paldo" came in with a test import.
+  `python -m scripts.tools.mark_simulated <organization IDs>` marks them and
+  their sites as simulated. It is a dry run until `--apply`. IDs differ in
+  every database, so read the names first.
+- The dashboards leave simulated sites out of every figure. The Excel
+  export, the CENRO and Provincial Overview, and the map's barangay shading
+  still count them.
+- `remove_synthetic` deletes them too, with their reports. Locally the only
+  3 monitoring reports are on a Lorem Ipsum site.
 
 ## Accounts
 

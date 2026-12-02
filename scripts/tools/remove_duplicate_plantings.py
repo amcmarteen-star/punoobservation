@@ -9,6 +9,7 @@ DRY RUN BY DEFAULT. Nothing is changed unless --apply is given.
 
     python -m scripts.tools.remove_duplicate_plantings            # report only
     python -m scripts.tools.remove_duplicate_plantings --apply    # delete, one transaction
+    python -m scripts.tools.remove_duplicate_plantings --merge 13 81 [--apply]
 
 A row is deleted only when another row of the same site is the same in
 every field except the import-filled date. The oldest row (lowest ID) is
@@ -17,6 +18,10 @@ import and has no contract date.
 
 Near-duplicates (same site, species and quantity, but another field
 differs) are listed and left alone. So are simulated sites.
+
+--merge KEEP REMOVE handles one near-duplicate, and only those two records:
+KEEP gets the values it does not have itself, and REMOVE is deleted. Two
+different values are never merged: it stops and says which field.
 
 What --apply does, all in one transaction:
     - monitoring reports, and anything else that points at a deleted row,
@@ -77,18 +82,25 @@ def load():
     return table, by_site
 
 
-def find(by_site):
-    """(duplicates, near): duplicates are (row to delete, row to keep);
-    near are (row, earlier row, the fields that differ)."""
+def _not_compared():
+    """A function: site_id -> the fields that do not count there. Always the
+    ID; the date too when the site was imported with no contract date."""
     undated = {s for (s,) in db.session.query(Site.site_id).filter(
         Site.date_contract_executed.is_(None),
         Site.source_request_id.is_(None))}
+    return lambda site_id: {KEY} | (set(DATE_FIELDS) if site_id in undated
+                                    else set())
+
+
+def find(by_site):
+    """(duplicates, near): duplicates are (row to delete, row to keep);
+    near are (row, earlier row, the fields that differ)."""
+    not_compared = _not_compared()
     duplicates, near = [], []
     for site_id, rows in sorted(by_site.items()):
         kept = []
+        ignored = not_compared(site_id)
         for row in rows:
-            ignored = {KEY} | (set(DATE_FIELDS) if site_id in undated
-                               else set())
             diffs = [(k, sorted(f for f in row
                                 if f not in ignored and row[f] != k[f]))
                      for k in kept]
@@ -105,17 +117,49 @@ def find(by_site):
     return duplicates, near
 
 
+def find_merge(by_site, keep_id, remove_id):
+    """
+    ((row to delete, row to keep), {field: value the kept row gets}) for two
+    records of one planting. ValueError, with the reason, when they cannot
+    be merged.
+    """
+    rows = {r[KEY]: r for site_rows in by_site.values() for r in site_rows}
+    for wanted in (keep_id, remove_id):
+        if wanted not in rows:
+            raise ValueError(f"there is no planting record {wanted} on a "
+                             "real site")
+    if keep_id == remove_id:
+        raise ValueError("give two different records")
+    keep, row = rows[keep_id], rows[remove_id]
+    if keep['site_id'] != row['site_id']:
+        raise ValueError(f"record {keep_id} is of site {keep['site_id']} and "
+                         f"record {remove_id} of site {row['site_id']}")
+    ignored, fill = _not_compared()(keep['site_id']), {}
+    for field in keep:
+        if field in ignored or keep[field] == row[field]:
+            continue
+        if keep[field] is None:
+            fill[field] = row[field]
+        elif row[field] is not None:
+            raise ValueError(f"both records have a {field}, and they differ: "
+                             f"{keep[field]} / {row[field]}")
+    return (row, keep), fill
+
+
 def _mean(values):
     values = [v for v in values if v is not None]
     return sum(values) / len(values) if values else None
 
 
-def totals(by_site, without=()):
+def totals(by_site, without=(), fill=None):
     """{site_id: (contracted seedlings, survival)}, as the dashboards
-    work them out, leaving out the given record IDs."""
+    work them out, leaving out the given record IDs. fill is
+    {record ID: {field: value}} for a record that gets values."""
+    fill = fill or {}
     return {s: (sum(r['target_quantity'] or 0 for r in rows),
                 _mean([r['survival_rate'] for r in rows]))
-            for s, rows in ((s, [r for r in rows if r[KEY] not in without])
+            for s, rows in ((s, [{**r, **fill.get(r[KEY], {})} for r in rows
+                                 if r[KEY] not in without])
                             for s, rows in by_site.items())}
 
 
@@ -123,25 +167,14 @@ def _seedlings(title, old, new, width=52):
     print(f"   {title[:width].ljust(width)} {old:>10,} -> {new:>10,}")
 
 
-def report(by_site, duplicates, near):
-    sites = {s.site_id: s for s in Site.query.all()}
+def _show(row):
+    return (f"record {row[KEY]}: dated {row['date_planted']}, "
+            f"{row['target_quantity']:,} seedlings, survival "
+            f"{row['survival_rate'] if row['survival_rate'] is not None else 'none'}")
 
-    def show(row):
-        return (f"record {row[KEY]}: dated {row['date_planted']}, "
-                f"{row['target_quantity']:,} seedlings, survival "
-                f"{row['survival_rate'] if row['survival_rate'] is not None else 'none'}")
 
-    print(f"\nDELETE: {len(duplicates)} record(s)")
-    for site_id in sorted({d['site_id'] for d, _ in duplicates}):
-        site = sites[site_id]
-        mine = [(d, k) for d, k in duplicates if d['site_id'] == site_id]
-        print(f"\n   Site {site_id} {site.site_code or ''}  "
-              f"{site.organization.organization_name}")
-        print(f"      keep   {show(mine[0][1])}")
-        for d, _ in mine:
-            print(f"      DELETE {show(d)}")
-
-    gone = {d[KEY] for d, _ in duplicates}
+def _report_moves(gone):
+    """What points at the rows that go."""
     moving = []
     for table, column in references():
         key = list(table.primary_key.columns)[0]
@@ -151,16 +184,57 @@ def report(by_site, duplicates, near):
     print("\nMOVE to the kept row: " + (', '.join(moving) or
           'nothing points at these rows'))
 
+
+def report_merge(by_site, pair, fill):
+    """What --merge would do."""
+    row, keep = pair
+    site = db.session.get(Site, keep['site_id'])
+    print("\nMERGE one near-duplicate")
+    print(f"\n   Site {site.site_id} {site.site_code or ''}  "
+          f"{site.organization.organization_name}")
+    print(f"      keep   {_show(keep)}")
+    print(f"      DELETE {_show(row)}")
+    for field, value in fill.items():
+        print(f"      record {keep[KEY]} gets {field}: "
+              f"{keep[field]} -> {value}")
+    if not fill:
+        print(f"      record {keep[KEY]} already has every value")
+    _report_moves({row[KEY]})
+    report_totals(by_site, {row[KEY]}, {keep[KEY]: fill})
+
+
+def report(by_site, duplicates, near):
+    sites = {s.site_id: s for s in Site.query.all()}
+    print(f"\nDELETE: {len(duplicates)} record(s)")
+    for site_id in sorted({d['site_id'] for d, _ in duplicates}):
+        site = sites[site_id]
+        mine = [(d, k) for d, k in duplicates if d['site_id'] == site_id]
+        print(f"\n   Site {site_id} {site.site_code or ''}  "
+              f"{site.organization.organization_name}")
+        print(f"      keep   {_show(mine[0][1])}")
+        for d, _ in mine:
+            print(f"      DELETE {_show(d)}")
+
+    gone = {d[KEY] for d, _ in duplicates}
+    _report_moves(gone)
+
     print(f"\nNEAR-DUPLICATES, NOT TOUCHED: {len(near)}")
     for row, k, fields in near:
         site = sites[row['site_id']]
         print(f"   Site {site.site_id} {site.site_code or ''}  "
               f"{site.organization.organization_name}")
-        print(f"      {show(k)}\n      {show(row)}")
+        print(f"      {_show(k)}\n      {_show(row)}")
         for f in fields:
             print(f"      differs in {f}: {k[f]} / {row[f]}")
+        if all(k[f] is None or row[f] is None for f in fields):
+            print(f"      to merge them: --merge {k[KEY]} {row[KEY]}")
+    report_totals(by_site, gone)
 
-    old, new = totals(by_site), totals(by_site, gone)
+
+def report_totals(by_site, gone, fill=None):
+    """The figures now and after."""
+    sites = {s.site_id: s for s in Site.query.all()}
+    old, new = totals(by_site), totals(by_site, gone, fill)
     changed = [s for s in old if old[s] != new[s]]
     print("\nCONTRACTED SEEDLINGS, now -> after")
     print("\n Per site (only those that change)")
@@ -188,11 +262,22 @@ def report(by_site, duplicates, near):
           + (f"{a:.2f}% -> {b:.2f}%" if a is not None else 'none'))
 
 
-def apply(table, duplicates):
-    """Repoint, log and delete. All or nothing. Returns how many."""
+def apply(table, duplicates, fill=None):
+    """Fill in (for a merge), repoint, log and delete. All or nothing.
+    Returns how many. fill is {field: value} for the one kept row."""
     try:
         refs = references()
         for row, keep in duplicates:
+            if fill:
+                db.session.execute(table.update().where(
+                    table.c[KEY] == keep[KEY]).values(fill))
+                changes = ', '.join(f"{f} {keep[f]} -> {v}"
+                                    for f, v in fill.items())
+                db.session.add(AuditLog(
+                    username='remove_duplicate_plantings',
+                    action='merge_planting', entity_type=TABLE,
+                    entity_id=keep[KEY],
+                    detail=f"Took from record {row[KEY]}: {changes}"))
             moved = []
             for ref, column in refs:
                 n = db.session.execute(
@@ -225,6 +310,10 @@ def main():
         description="Remove planting records the import added twice.")
     parser.add_argument('--apply', action='store_true',
                         help="delete them (default: report only)")
+    parser.add_argument('--merge', nargs=2, type=int,
+                        metavar=('KEEP', 'REMOVE'),
+                        help="only these two records: KEEP gets the values "
+                             "it lacks, REMOVE is deleted")
     args = parser.parse_args()
     with app_context():
         if not args.apply and db.engine.dialect.name == 'postgresql':
@@ -233,13 +322,27 @@ def main():
         url = db.engine.url
         print(f"Database: {url.database} on {url.host or 'this computer'}")
         table, by_site = load()
-        duplicates, near = find(by_site)
-        report(by_site, duplicates, near)
+        fill = None
+        if args.merge:
+            try:
+                pair, fill = find_merge(by_site, *args.merge)
+            except ValueError as problem:
+                print(f"\nSTOPPED: {problem}. Nothing was changed.")
+                return 1
+            duplicates = [pair]
+            report_merge(by_site, pair, fill)
+        else:
+            duplicates, near = find(by_site)
+            report(by_site, duplicates, near)
         if not args.apply:
             print("\nDRY RUN. Nothing was changed. "
                   "Back up, then run again with --apply.")
             return 0
-        done = apply(table, duplicates)
+        done = apply(table, duplicates, fill)
+        if args.merge:
+            print("\nDONE. Record {1} is merged into record {0}."
+                  .format(*args.merge))
+            return 0
         left, _ = find(load()[1])
         print(f"\nDONE. {done} record(s) deleted, {len(left)} left to delete.")
         return 1 if left else 0

@@ -19,6 +19,10 @@ WHAT IS UNDER TEST
        before this fix
     5  a date that arrives later fills the same record
     6  a different quantity is a different planting
+    7  --merge: two chosen records become one. The kept one gets only what
+       it lacks; reports move; both changes are audit-logged. Refused, and
+       nothing changed: two different values, two sites, an unknown or a
+       simulated record, two real dates
 
 RUN
 
@@ -27,6 +31,7 @@ RUN
 Exit code 0 when every check passes, 1 otherwise.
 """
 
+import contextlib
 import io
 import os
 import shutil
@@ -60,26 +65,38 @@ def ids():
     return sorted(i for (i,) in db.session.query(Rec.record_id))
 
 
+def site(name, **extra):
+    x = Site(location_id=Location.query.filter_by(barangay='Bacag').first()
+             .location_id,
+             organization_id=Organization.query.first().organization_id,
+             site_name=name, area_size_ha=1.0, cenro='Urdaneta City', **extra)
+    db.session.add(x)
+    db.session.flush()
+    return x.site_id
+
+
+def rec(site_id, day, qty=100, **extra):
+    r = Rec(site_id=site_id, tree_id=TreeSpecie.query.first().tree_id,
+            date_planted=day, target_quantity=qty,
+            actual_quantity_planted=qty, **extra)
+    db.session.add(r)
+    db.session.flush()
+    return r.record_id
+
+
+def command(*args):
+    """Run the script as from the command line: (exit code, its output)."""
+    base.fresh()
+    text = io.StringIO()
+    with mock.patch.object(sys, 'argv', ['script', *map(str, args)]), \
+            contextlib.redirect_stdout(text):
+        code = tool.main()
+    base.fresh()
+    return code, text.getvalue()
+
+
 def run_script(s):
     loc = Location.query.filter_by(barangay='Bacag').first()
-    tree = TreeSpecie.query.first().tree_id
-    org = Organization.query.first().organization_id
-
-    def site(name, **extra):
-        x = Site(location_id=loc.location_id, organization_id=org,
-                 site_name=name, area_size_ha=1.0, cenro='Urdaneta City',
-                 **extra)
-        db.session.add(x)
-        db.session.flush()
-        return x.site_id
-
-    def rec(site_id, day, qty=100, **extra):
-        r = Rec(site_id=site_id, tree_id=tree, date_planted=day,
-                target_quantity=qty, actual_quantity_planted=qty, **extra)
-        db.session.add(r)
-        db.session.flush()
-        return r.record_id
-
     d1, d2, d3 = date(2026, 8, 18), date(2026, 9, 3), date(2026, 9, 8)
     plain = site('DP plain')
     keep = rec(plain, d1, survival_rate=86.0)
@@ -145,6 +162,93 @@ def run_script(s):
           and any('monitoring_report: 1' in x.detail for x in logs))
     check('2 a second run finds none', tool.find(tool.load()[1])[0] == [])
     db.session.rollback()
+
+
+def run_merge(s):
+    d1, d2 = date(2026, 8, 18), date(2026, 9, 8)
+    valid = date(2025, 11, 21)
+    here = site('MG plain')
+    keep = rec(here, d1, qty=600, survival_rate=86.24)
+    gone = rec(here, d2, qty=600, survival_rate=86.24, date_validated=valid)
+    other = rec(here, d2, qty=90)                   # another planting there
+    clash = site('MG clash')
+    c1, c2 = rec(clash, d1, survival_rate=80.0), rec(clash, d2, survival_rate=90.0)
+    dated = site('MG dated', date_contract_executed=date(2021, 3, 1))
+    t1 = rec(dated, date(2021, 3, 1))
+    t2 = rec(dated, date(2022, 3, 1), date_validated=valid)
+    sim = site('MG simulated', is_simulated=True)
+    s1, s2 = rec(sim, d1), rec(sim, d2, date_validated=valid)
+    report = MonitoringReport(record_id=gone, site_id=here, user_id=s.officer_id,
+                              monitoring_date=d2, survival_rate=86.24)
+    db.session.add(report)
+    db.session.commit()
+    report_id, before = report.report_id, ids()
+
+    code, text = command()
+    check('7 the plain run lists it, with the command that merges it',
+          code == 0 and f'--merge {keep} {gone}' in text
+          and f'--merge {c1} {c2}' not in text)
+    code, text = command('--merge', keep, gone)
+    check('7 a dry run says what would happen',
+          code == 0 and 'DRY RUN' in text
+          and f'record {keep} gets date_validated: None -> 2025-11-21' in text
+          and '1,290 ->        690' in text, text)
+    check('7 and changes nothing', ids() == before
+          and db.session.get(Rec, keep).date_validated is None)
+
+    for why, pair, words in (
+            ('two different values', (c1, c2), 'survival_rate'),
+            ('two sites', (keep, c1), 'of site'),
+            ('two real dates', (t1, t2), 'date_planted'),
+            ('a simulated site', (s1, s2), 'no planting record'),
+            ('an unknown record', (keep, 999999), 'no planting record 999999'),
+            ('one record twice', (keep, keep), 'two different records')):
+        code, text = command('--merge', *pair, '--apply')
+        check(f'7 refused: {why}', code == 1 and 'STOPPED' in text
+              and words in text and ids() == before, text)
+
+    real, calls = AuditLog.__init__, []
+
+    def fail_second(self, **k):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError('stop')
+        real(self, **k)
+    table, rows = tool.load()
+    pair, fill = tool.find_merge(rows, keep, gone)
+    with mock.patch.object(AuditLog, '__init__', fail_second):
+        try:
+            tool.apply(table, [pair], fill)
+        except RuntimeError:
+            pass
+    check('7 a failure half way saves nothing',
+          len(calls) == 2 and ids() == before
+          and db.session.get(Rec, keep).date_validated is None)
+    base.fresh()
+
+    code, text = command('--merge', keep, gone, '--apply')
+    row = db.session.get(Rec, keep)
+    check('7 applied: one record is left, with the validation date',
+          code == 0 and 'DONE' in text
+          and ids() == [i for i in before if i != gone]
+          and row.date_validated == valid)
+    check('7 the rest of the kept record is as it was',
+          (row.date_planted, row.target_quantity, row.survival_rate,
+           row.date_planted_unknown) == (d1, 600, 86.24, False))
+    check('7 the other planting of the site is untouched',
+          db.session.get(Rec, other).target_quantity == 90)
+    check('7 the report points at the kept record',
+          db.session.get(MonitoringReport, report_id).record_id == keep)
+    took = AuditLog.query.filter_by(action='merge_planting').all()
+    lost = AuditLog.query.filter_by(action='delete_duplicate_planting',
+                                    entity_id=gone).all()
+    check('7 both changes are in the audit log',
+          len(took) == 1 and took[0].entity_id == keep
+          and 'date_validated None -> 2025-11-21' in took[0].detail
+          and len(lost) == 1 and f'record_id={gone}' in lost[0].detail)
+    check('7 a second run has nothing to do',
+          command('--merge', keep, gone, '--apply')[0] == 1
+          and ids() == [i for i in before if i != gone])
 
 
 def run_import(app, s):
@@ -227,6 +331,7 @@ def main():
             db.create_all()
             s = base.seed()
             run_script(s)
+            run_merge(s)
             run_import(app, s)
     finally:
         shutil.rmtree(base.TMPDIR, ignore_errors=True)
