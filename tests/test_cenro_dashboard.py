@@ -355,22 +355,6 @@ def jumps_to(html, href):
                 and f'id="{href[1:]}"' in html)
 
 
-def section_fig(html, key):
-    m = re.search(rf'<strong data-fig="{key}">([^<]+)</strong>', html)
-    return m.group(1) if m else None
-
-
-def check_section_matches_tiles(who, html):
-    """Each tile's number equals what its map section shows."""
-    for label, key in (('Sites', 'sites'), ('Seedlings (contracted)', 'seedlings'),
-                       ('Survival', 'survival')):
-        value = tile(html, label)[1]
-        shown = section_fig(html, key)
-        check(f'5 {who}: {label} tile equals its section',
-              value is not None and value.strip() == (shown or '').strip(),
-              f'{value} vs {shown}')
-
-
 def run_drill(app, s, org_id, urdaneta, provincial):
     """Step 5: tiles stay on the dashboard and jump to their section."""
     want = {'Official sites': '#cd-map-section', 'Area': '#cd-years-chart',
@@ -431,7 +415,8 @@ def run_drill(app, s, org_id, urdaneta, provincial):
     check('5 org member: map section is the organization sites',
           "Your organization&#39;s sites" in mhtml
           or "Your organization's sites" in mhtml)
-    check_section_matches_tiles('org member', mhtml)
+    check('5 org member: the map does not repeat the tiles',
+          'dash-map-summary' not in mhtml and 'data-fig=' not in mhtml)
     dm = re.search(r'window.DASH_MAP = (\{.*?\});', mhtml, re.S)
     pts = json.loads(dm.group(1))['points'] if dm else []
     home_dots = [p for p in pts if p.get('home') and not p.get('approx')]

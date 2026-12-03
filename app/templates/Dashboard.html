@@ -20,10 +20,10 @@
   .cd-action:hover { background: rgba(0,0,0,0.07); }
   .cd-action:focus-visible { outline: 3px solid #4f7a5c; outline-offset: 2px; }
   .cd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-  .cd-chart { padding: 1.1rem 1.2rem; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.8rem;
+  .cd-chart, .cd-table-card { padding: 1.1rem 1.2rem; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.8rem;
               background: var(--surface-1, #fff); min-width: 0; }
-  .cd-chart.cd-wide { grid-column: 1 / -1; }
-  .cd-chart h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.75rem; }
+  .cd-chart.cd-wide, .cd-table-card { grid-column: 1 / -1; }
+  .cd-chart h3, .cd-table-card h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.75rem; }
   .cd-empty { opacity: 0.75; margin: 0; }
   .cd-box { position: relative; height: 260px; }
   .cd-gauge-label { text-align: center; margin-top: -2.5rem; font-size: 1.6rem; font-weight: 700; }
@@ -50,9 +50,7 @@
   </div>
 </div>
 
-{# ---------------- header: story, what is waiting, tiles ---------------- #}
-<p class="cd-story">{{ c.story }}</p>
-
+{# ---------------- header: what is waiting, story, tiles ---------------- #}
 {% set is_cenro = session.role == 'admin' and session.cenro %}
 {% set is_provincial = session.role == 'admin' and not session.cenro %}
 <div class="cd-actions" aria-label="Waiting for action">
@@ -69,6 +67,8 @@
     <strong>{{ waiting.boundaries }}</strong> {{ 'boundary' if waiting.boundaries == 1 else 'boundaries' }} waiting to publish
   </a>
 </div>
+
+<p class="cd-story">{{ c.story }}</p>
 
 {% set tiles = c.tiles %}
 {% include 'partials/_dash_tiles.html' %}
@@ -108,6 +108,15 @@
       <p class="cd-empty">No monitoring reports yet, so there is no survival figure.</p>
     {% endif %}
   </section>
+
+  {# the sites behind the gauge, lowest first (a table, not a chart) #}
+  {% if c.survival_rows %}
+  <section class="cd-table-card cd-wide" id="cd-sites" aria-labelledby="cd-sites-title">
+    <h3 id="cd-sites-title">Survival by site, lowest first</h3>
+    {% set survival_rows, survival_note = c.survival_rows, c.survival_note %}
+    {% include 'partials/_site_survival.html' %}
+  </section>
+  {% endif %}
 
   {# 3. ranking: survival by municipality, with the 85% line #}
   <section class="cd-chart cd-wide" aria-labelledby="cd-bar-title">

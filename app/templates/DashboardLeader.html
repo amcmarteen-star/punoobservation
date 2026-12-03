@@ -42,6 +42,8 @@
   </div>
 </div>
 
+{% include 'partials/_dash_summary.html' %}
+
 {# ---- the organization's figures ---- #}
 <div class="um-panel" id="dash-survival" tabindex="-1">
   <div class="um-panel-head"><h3>Organization survival against the target</h3></div>
@@ -55,9 +57,11 @@
         <div style="position: absolute; left: 85%; top: -0.25rem; bottom: -0.25rem; width: 2px; background: #111;"
              title="Target 85%"></div>
       </div>
-      <p style="margin-top: 0.5rem;">{{ '%.0f'|format(d.gauge) }}% survival. The line marks the 85% target.
+      <p style="margin-top: 0.5rem;">{{ d.gauge_text }}% survival. The line marks the 85% target.
         Only official sites count here.</p>
     {% endif %}
+    {% set survival_rows, survival_note = d.survival_rows, d.survival_note %}
+    {% include 'partials/_site_survival.html' %}
   </div>
 </div>
 
@@ -83,29 +87,29 @@
 {# ---- the member view below ---- #}
 {% include 'partials/_dash_member_body.html' %}
 
-<div class="um-panel" id="dash-org-sites" tabindex="-1">
-  <div class="um-panel-head"><h3>Your organization's sites</h3></div>
+<div class="um-panel" id="dash-under-review" tabindex="-1">
+  <div class="um-panel-head"><h3>Still under review</h3></div>
   <div style="padding: 1.25rem;">
-    {% if d.rows %}
+    {% if d.under_review %}
     <table class="um-table um-stack">
       <thead>
-        <tr><th>Site</th><th>Barangay</th><th>Contracted seedlings</th><th>Survival</th><th>Status</th></tr>
+        <tr><th>Request</th><th>Barangay</th><th>Site</th><th>Status</th></tr>
       </thead>
       <tbody>
-        {% for r in d.rows %}
-        <tr style="{{ 'background: rgba(185,28,28,0.08);' if r.below else '' }}{{ 'opacity: 0.7;' if r.under_review else '' }}">
-          <td data-label="Site">{{ r.name }}</td>
-          <td data-label="Barangay">{{ r.barangay }}</td>
-          <td data-label="Contracted seedlings">{{ '{:,}'.format(r.target) }}</td>
-          <td data-label="Survival">{{ r.survival }}</td>
-          <td data-label="Status">{% if r.under_review %}Under review{% else %}Official{% endif %}</td>
+        {% for r in d.under_review %}
+        {% set label = '#' ~ r.request_id ~ ' ' ~ r.request_type %}
+        <tr>
+          <td data-label="Request">{% if r.organization_id == d.org.organization_id %}<a href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td>
+          <td data-label="Barangay">{% if r.location %}{{ r.location.barangay }}, {{ r.location.municipality }}{% else %}—{% endif %}</td>
+          <td data-label="Site">{{ r.created_site.site_name if r.created_site else 'Not made yet' }}</td>
+          <td data-label="Status">{{ r.status|request_label }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-    <p class="text-secondary small">Rows in red are below the 85% target. Sites under review are shown, but are not counted in the survival figure.</p>
+    <p class="text-secondary small">These are not counted in the figures above.</p>
     {% else %}
-      <p>Your organization has no sites yet.</p>
+      <p>Nothing is under review.</p>
     {% endif %}
   </div>
 </div>

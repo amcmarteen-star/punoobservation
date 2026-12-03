@@ -23,6 +23,7 @@ from app.models import (
     Location, MonitoringReport, ReforestationRecord, Request, Site, SiteVisit,
 )
 from app.services.monitoring import DENR_THRESHOLD
+from app.services.site_survival import pct, survival_note, survival_rows
 from app.utils.jurisdiction import (
     allowed_municipalities, current_cenro, official_sites, scope_sites,
 )
@@ -151,15 +152,6 @@ def waiting_counts():
 
 def _plural(n, word, plural=None):
     return f"{n} {word}" if n == 1 else f"{n} {plural or word + 's'}"
-
-
-def pct(value):
-    """A percentage for people. Whole numbers, unless rounding would hide
-    which side of the target the value is on (84.6 must not read 85%)."""
-    whole = f"{value:.0f}"
-    if (value < TARGET) != (round(value) < TARGET):
-        return f"{value:.1f}"
-    return whole
 
 
 def _pearson(points):
@@ -387,6 +379,8 @@ def build_context(analytics, scope_name):
                        f"{'meeting' if survival >= TARGET else 'below'} "
                        f"the {TARGET:.0f}% target")
 
+    by_site = survival_rows(real_ids)   # the sites behind the figure
+
     # ---- 3. survival ranking, real municipalities ----------------------------
     ranked = sorted(judged_rows, key=lambda m: m['survival']) + sorted(
         too_few, key=lambda m: m['municipality'])
@@ -461,6 +455,7 @@ def build_context(analytics, scope_name):
         'years_no_year_area': round(no_year_area, 1),
         'survival': survival, 'gauge_title': gauge_title,
         'survival_text': pct(survival) if survival is not None else None,
+        'survival_rows': by_site, 'survival_note': survival_note(by_site),
         'ranked': ranked, 'bar_title': bar_title,
         'munis': munis, 'map_titles': map_titles,
         'scatter': scatter,

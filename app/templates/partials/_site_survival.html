@@ -1,0 +1,31 @@
+{# Survival site by site, under a survival figure. Needs `survival_rows` and
+   `survival_note` (services/site_survival.py). #}
+<style>
+  .ss-wrap { margin-top: 0.75rem; max-height: 30rem; overflow: auto; }
+  .ss-code { display: block; font-size: 0.75rem; opacity: 0.75; }
+  .ss-flag { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px;
+             background: var(--danger-bg); color: var(--danger-strong); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+  .ss-wrap td { white-space: normal; }
+</style>
+{% if survival_note %}<p class="text-secondary small" style="margin: 0.5rem 0 0;">{{ survival_note }}</p>{% endif %}
+{% if survival_rows %}
+<div class="ss-wrap" tabindex="0" role="region" aria-label="Survival by site">
+  <table class="um-table um-stack" id="site-survival">
+    <thead>
+      <tr><th>Site</th><th>Barangay</th><th>Contracted seedlings</th><th>Survival</th><th>Source</th><th>Year contracted</th></tr>
+    </thead>
+    <tbody>
+      {% for r in survival_rows %}
+      <tr data-site="{{ r.site_id }}">
+        <td data-label="Site">{{ r.name }}{% if r.code %}<span class="ss-code">{{ r.code }}</span>{% endif %}</td>
+        <td data-label="Barangay">{{ r.barangay }}</td>
+        <td data-label="Contracted seedlings">{{ '{:,}'.format(r.seedlings) }}</td>
+        <td data-label="Survival">{{ r.survival_text or 'No reports yet' }}{% if r.below %} <span class="ss-flag">Below 85%</span>{% endif %}</td>
+        <td data-label="Source">{{ r.source or '—' }}</td>
+        <td data-label="Year contracted">{{ r.year or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

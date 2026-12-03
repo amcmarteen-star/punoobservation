@@ -1,0 +1,6 @@
+{# The story sentence and the KPI tiles: first on the member's page, and
+   right after "Needs your action" on the leader's. Needs `d`. #}
+<p class="dash-story">{{ d.story }}</p>
+
+{% set tiles = d.kpis %}
+{% include 'partials/_dash_tiles.html' %}

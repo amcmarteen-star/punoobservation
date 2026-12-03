@@ -22,11 +22,11 @@ from app.models import (
     User, VisitAssignment,
 )
 from app.services.monitoring import DENR_THRESHOLD
-from app.services.recommender import recommend_for_location
 from app.services.request_site import site_position
-from app.services.request_stage import AT_ORGANIZATION, APPROVED
+from app.services.request_stage import AT_ORGANIZATION, CENRO_ACTIONABLE
 from app.services.request_timeline import build_timeline
-from app.utils.jurisdiction import official_sites, without_archived
+from app.services.site_survival import pct, survival_note, survival_rows
+from app.utils.jurisdiction import official_sites
 from app.utils.timeutil import manila_now
 
 
@@ -78,9 +78,9 @@ def story_for(fig, where):
         return (f"{_plural(fig['sites'], 'site')} {where}. "
                 "No monitoring reports yet.")
     return (f"{_plural(fig['sites'], 'site')} {where} "
-            f"{'has' if fig['sites'] == 1 else 'have'} planted "
-            f"{fig['actual']:,} seedlings. Survival is "
-            f"{fig['survival']:.0f}%, against the "
+            f"{'has' if fig['sites'] == 1 else 'have'} "
+            f"{fig['target']:,} contracted seedlings. Survival is "
+            f"{pct(fig['survival'])}%, against the "
             f"{DENR_THRESHOLD:.0f}% target.")
 
 
@@ -101,7 +101,7 @@ def tiles_for(fig, sections=MEMBER_SECTIONS):
                     'sub': f"Target {DENR_THRESHOLD:.0f}%", 'tone': 'neutral'}
     else:
         below = fig['survival'] < DENR_THRESHOLD
-        survival = {'label': 'Survival', 'value': f"{fig['survival']:.0f}%",
+        survival = {'label': 'Survival', 'value': f"{pct(fig['survival'])}%",
                     'sub': f"Target {DENR_THRESHOLD:.0f}%",
                     'tone': 'below' if below else 'ok'}
     survival['href'] = sections['survival']
@@ -173,14 +173,17 @@ def member_context(user):
 
     species = None
     if barangay is not None:
-        species = recommend_for_location(barangay, top_k=3)
+        # The request form's own rule, as on the request page: only species
+        # inside every reference range for the barangay.
+        from app.routes.dashboard import suggest_species
+        species = suggest_species(barangay, range_filter=True)
+        species['recommendations'] = (species.get('recommendations') or [])[:3]
 
     # The map section shows the same sites as the tiles, with the member's
     # own barangay highlighted.
     map_points = _points(ids, barangay.location_id if barangay else None)
     map_section = {
         'title': "Your organization's sites",
-        'figures': fig,
         'unmapped': len(ids) - sum(p['count'] for p in map_points),
     }
 
@@ -236,28 +239,19 @@ def leader_context(user, org):
         bucket['actual'] += f['actual']
     years = [by_year[y] for y in sorted(by_year)]
 
-    # every site of the organization, including those under review
-    rows = []
-    for site in without_archived(
-            Site.query.filter(Site.organization_id == org.organization_id)
-    ).order_by(Site.site_name).all():
-        under_review = (site.source_request_id is not None
-                        and site.source_request is not None
-                        and site.source_request.status != APPROVED)
-        f = site_figures([site.site_id])
-        below = (not under_review and f['survival'] is not None
-                 and f['survival'] < DENR_THRESHOLD)
-        rows.append({
-            'name': site.site_name,
-            'barangay': (f"{site.location.barangay}, {site.location.municipality}"
-                         if site.location else ""),
-            'target': f['target'],
-            'actual': f['actual'],
-            'survival': (f"{f['survival']:.0f}%"
-                         if f['survival'] is not None else "No reports yet"),
-            'under_review': under_review,
-            'below': below,
-        })
+    # Not decided yet: the organization's requests, and sites already made
+    # for a request that is still open. None of them is in the figures.
+    org_site = Request.created_site.has(
+        Site.organization_id == org.organization_id)
+    under_review = (Request.query
+                    .filter(db.or_(Request.organization_id
+                                   == org.organization_id, org_site),
+                            Request.status.in_(AT_ORGANIZATION
+                                               + CENRO_ACTIONABLE))
+                    .order_by(Request.date_submitted.desc()).all())
+
+    # the official sites behind the survival figure, the same set it uses
+    by_site = survival_rows([s.site_id for s in sites])
 
     invite_url = (url_for('organization.join_page', token=org.join_token,
                           _external=True) if org.join_token else None)
@@ -268,9 +262,13 @@ def leader_context(user, org):
             'requests': requests_to_review,
         },
         'gauge': fig['survival'],
+        'gauge_text': (pct(fig['survival'])
+                       if fig['survival'] is not None else None),
+        'survival_rows': by_site,
+        'survival_note': survival_note(by_site),
         'years': years,
         'years_no_year': no_year,
-        'rows': rows,
+        'under_review': under_review,
         'invite_url': invite_url,
     }
 

@@ -225,9 +225,9 @@ def run(app):
     check('6 the leader sees one waiting member in the queue',
           'waiting to join' in page)
     check('6 the under-review site is labelled, not counted',
-          'Under review' in page and 'Dash Under Review Site' in page)
-    check('6 a below-target row is highlighted',
-          'rgba(185,28,28,0.08)' in page)
+          'Dash Under Review Site' in page.split('id="dash-under-review"')[1]
+          and 'Dash Under Review Site' not in page.split('id="dash-under-review"')[0])
+    check('6 a below-target row is flagged', 'Below 85%' in page)
     # the gauge figure: the official sites only (60 and 90 -> 75%)
     check('6 the gauge uses the official sites only (75%)',
           '75% survival' in page, 'gauge line not found')
