@@ -308,8 +308,9 @@ def run(app):
           cal_row.get('area') == 30.0, cal_row.get('area'))
     check('11 the seedlings tile says contracted, with no percentage',
           'Seedlings (contracted)' in phtml and 'planted against target' not in phtml)
-    check('11 no Delivery tile while no site visit has a field count',
-          '>Delivery<' not in phtml)
+    check('11 Delivery comes from planting records before any field count',
+          '>Delivery<' in phtml and 'planting records' in phtml
+          and 'none field-checked yet' in phtml)
     check('11 Delivery is no longer a map metric',
           'data-metric="delivery"' not in phtml and 'delivery' not in pcd2.get('mapTitles', {}))
     g = provincial.get('/gis-map').get_data(as_text=True)
@@ -324,8 +325,9 @@ def run(app):
                              status='Approved', seedlings_planted=450))
     db.session.commit()
     uhtml = urdaneta.get('/dashboard').get_data(as_text=True)
-    check('11 Delivery appears once a field count exists, from field counts only',
-          '>Delivery<' in uhtml and '>45%<' in uhtml and 'field counts, 1 site' in uhtml)
+    check('11 Delivery shows the records rate with the field-checked rate beside it',
+          '>Delivery<' in uhtml and 'planting records' in uhtml
+          and 'field-checked: 45% at 1 site' in uhtml, re.findall(r'dash-tile-sub">([^<]*field[^<]*)<', uhtml))
 
     # what the real scatter says, for the report
     print()
@@ -376,8 +378,9 @@ def run_drill(app, s, org_id, urdaneta, provincial):
         check(f'5 {name}: map seedlings add up to the Seedlings tile',
               real == num(tile(html, 'Seedlings (contracted)')[1]),
               f"{real} vs {tile(html, 'Seedlings (contracted)')[1]}")
-        check(f'5 {name}: Delivery tile, when shown, is plain (no link)',
-              tile(html, 'Delivery')[0] is None
+        check(f'5 {name}: Delivery tile jumps to the delivery-by-site list',
+              tile(html, 'Delivery')[0] == '#cd-delivery'
+              and jumps_to(html, '#cd-delivery')
               and not re.search(r'href="#cd-gauge', html))
         check(f'5 {name}: waiting chips still link to queues',
               not re.search(r'<a class="cd-action[^"]*"\s*>', html))

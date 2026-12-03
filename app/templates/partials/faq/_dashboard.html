@@ -17,10 +17,10 @@
       <li><strong>Official sites:</strong> sites that are real records. A site still under review is not counted.</li>
       <li><strong>Area:</strong> hectares under contract.</li>
       <li><strong>Seedlings (contracted):</strong> seedlings in the contracts.</li>
-      <li><strong>Delivery:</strong> seedlings counted in the field on approved site visits, against the contracted seedlings of the same sites. It appears only once such counts exist.</li>
+      <li><strong>Delivery:</strong> seedlings planted against seedlings contracted, from the planting records. In the imported spreadsheet the planted count usually repeats the contracted count, so the tile also shows the rate at field-checked sites: seedlings counted on approved planting visits.</li>
       {% if not session.cenro %}<li><strong>Simulated sites:</strong> demonstration data, counted apart.</li>{% endif %}
     </ul>
-    <p>Click a number to jump to the chart that explains it. Delivery has no chart yet, so it is not clickable.</p>
+    <p>Click a number to jump to the chart that explains it. Delivery jumps to a list of field-checked sites and sites whose planted count differs from the contract, furthest off first; click a site name to open it.</p>
     {% elif is_officer %}
     <ul>
       <li><strong>Visits this week:</strong> visits you recorded since Monday.</li>

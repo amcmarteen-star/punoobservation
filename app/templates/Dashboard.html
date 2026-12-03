@@ -38,6 +38,14 @@
   .cd-toggle button[aria-pressed="true"] { background: rgba(0,0,0,0.08); font-weight: 600; }
   #cd-map { height: 320px; border-radius: 0.5rem; }
   .cd-next li { margin-bottom: 0.4rem; }
+  .cd-table-wrap { overflow-x: auto; }
+  .cd-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  .cd-table th, .cd-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(0,0,0,0.08);
+                               text-align: left; vertical-align: top; }
+  .cd-table th { font-weight: 600; opacity: 0.8; }
+  .cd-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cd-table .is-far { color: #c2410c; font-weight: 700; }
+  .cd-far { display: block; font-size: 0.75rem; font-weight: 600; }
   @media (max-width: 900px) { .cd-grid { grid-template-columns: 1fr; } }
 </style>
 {% endblock %}
@@ -180,6 +188,41 @@
     {% endif %}
   </section>
 
+  {# the sites behind the Delivery tile: a table, not one of the six charts #}
+  {% set ds = c.delivery_sites %}
+  {% if ds.rows or ds.same %}
+  <section class="cd-table-card cd-wide" id="cd-delivery" tabindex="-1" aria-labelledby="cd-delivery-title">
+    <h3 id="cd-delivery-title">{{ ds.title }}</h3>
+    {% if ds.rows %}
+    <div class="cd-table-wrap">
+      <table class="cd-table">
+        <thead><tr><th scope="col">Site</th><th scope="col" class="num">Contracted</th>
+          <th scope="col" class="num">Planted</th><th scope="col" class="num">Delivery</th>
+          <th scope="col">Source</th></tr></thead>
+        <tbody>
+        {% for r in ds.rows %}
+          {% set far = r.pct is none or r.pct > 150 or r.pct < 50 %}
+          <tr>
+            <td><a href="{{ url_for('visits.site_visits', site_id=r.site_id) }}">{{ r.site_name }}</a></td>
+            <td class="num">{{ '{:,}'.format(r.target) }}</td>
+            <td class="num">{{ '{:,}'.format(r.planted) }}</td>
+            <td class="num{{ ' is-far' if far else '' }}">
+              {% if r.pct is not none %}{{ '{:,.0f}'.format(r.pct) }}%{% else %}&mdash;{% endif %}
+              {% if far %}<span class="cd-far">check this count</span>{% endif %}</td>
+            <td>{{ 'Field count' if r.field_checked else 'Planting record' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% if ds.same %}
+      <p class="cd-empty" style="margin-top: 0.5rem;">{{ ds.same }} other {{ 'site has' if ds.same == 1 else 'sites have' }}
+        a planted count equal to the contract, as copied from the spreadsheet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
 </div>
 
 {% endblock %}
@@ -216,12 +259,20 @@
     // 1. hectares per year
     var yearsEl = document.getElementById("cd-years");
     if (yearsEl && CD.years.length > 1) {
+      // The current year is not over: its segment is dashed.
+      var lastYear = CD.years.length - 1;
+      var partial = CD.years[lastYear].label.indexOf("(to date)") !== -1;
       new Chart(yearsEl, {
-        type: "bar",
+        type: "line",
         data: {
           labels: CD.years.map(function (y) { return y.label; }),
           datasets: [{ label: "Hectares", data: CD.years.map(function (y) { return y.area; }),
-                       backgroundColor: "#4f7a5c" }]
+                       borderColor: "#4f7a5c", backgroundColor: "#4f7a5c",
+                       borderWidth: 2, tension: 0, fill: false,
+                       pointRadius: 4, pointHoverRadius: 6,
+                       segment: { borderDash: function (ctx) {
+                         return partial && ctx.p1DataIndex === lastYear ? [6, 4] : undefined;
+                       } } }]
         },
         options: { responsive: true, maintainAspectRatio: false,
                    plugins: { legend: { display: false } },

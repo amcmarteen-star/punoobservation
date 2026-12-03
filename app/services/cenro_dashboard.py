@@ -98,6 +98,83 @@ def field_delivery(site_ids):
             'target': target, 'sites': len(rows)}
 
 
+def records_delivery(site_ids):
+    """Delivery from the planting records: seedlings planted against
+    contracted, over records that have a planted count. None when no record
+    has one.
+
+    An approved planting visit writes its field count into the record, so
+    field-checked sites are already included. For spreadsheet rows the
+    planted column usually repeats the contracted quantity."""
+    if not site_ids:
+        return None
+    from sqlalchemy import func
+    target, actual, n = db.session.query(
+        func.coalesce(func.sum(ReforestationRecord.target_quantity), 0),
+        func.coalesce(func.sum(ReforestationRecord.actual_quantity_planted), 0),
+        func.count(func.distinct(ReforestationRecord.site_id)),
+    ).filter(ReforestationRecord.site_id.in_(site_ids),
+             ReforestationRecord.actual_quantity_planted.isnot(None)).one()
+    if not target:
+        return None
+    return {'pct': int(actual) / int(target) * 100, 'planted': int(actual),
+            'target': int(target), 'sites': int(n)}
+
+
+def delivery_by_site(sites):
+    """The sites behind the Delivery tile. sites: [Site].
+
+    Lists every field-checked site, and every site whose planted count
+    differs from its contract, furthest from 100% first. Sites whose
+    planted count equals the contract are only counted: that is the
+    spreadsheet copying the contracted number."""
+    by_id = {s.site_id: s for s in sites}
+    if not by_id:
+        return {'rows': [], 'same': 0, 'title': "No planting records yet"}
+    from sqlalchemy import func
+    recs = dict(
+        (sid, (int(t or 0), int(a or 0)))
+        for sid, t, a in db.session.query(
+            ReforestationRecord.site_id,
+            func.sum(ReforestationRecord.target_quantity),
+            func.sum(ReforestationRecord.actual_quantity_planted))
+        .filter(ReforestationRecord.site_id.in_(by_id),
+                ReforestationRecord.actual_quantity_planted.isnot(None))
+        .group_by(ReforestationRecord.site_id).all())
+    checked = dict(
+        db.session.query(SiteVisit.site_id, func.sum(SiteVisit.seedlings_planted))
+        .filter(SiteVisit.site_id.in_(by_id), SiteVisit.status == 'Approved',
+                SiteVisit.seedlings_planted.isnot(None))
+        .group_by(SiteVisit.site_id).all())
+    rows, same = [], 0
+    for sid, (target, planted) in recs.items():
+        field = checked.get(sid)
+        if field is None and planted == target:
+            same += 1
+            continue
+        if field is not None:
+            planted = int(field)
+        rows.append({
+            'site_id': sid, 'site_name': by_id[sid].site_name,
+            'target': target, 'planted': planted,
+            'pct': planted / target * 100 if target else None,
+            'field_checked': field is not None,
+        })
+    rows.sort(key=lambda r: -abs((r['pct'] if r['pct'] is not None else 100) - 100))
+    far = [r for r in rows if r['pct'] is None or r['pct'] > 150 or r['pct'] < 50]
+    if far:
+        title = (f"{_plural(len(far), 'site')} "
+                 f"{'is' if len(far) == 1 else 'are'} far off "
+                 f"{'its' if len(far) == 1 else 'their'} contracted seedlings")
+    elif rows:
+        title = (f"{_plural(len(rows), 'site')} "
+                 f"{'differs' if len(rows) == 1 else 'differ'} from "
+                 f"{'its' if len(rows) == 1 else 'their'} contract")
+    else:
+        title = "Every planted count equals its contract"
+    return {'rows': rows, 'same': same, 'title': title}
+
+
 def _achievement(site_ids):
     """Seedlings planted against target, in percent, or None."""
     target, actual = _planting(site_ids)
@@ -347,11 +424,26 @@ def build_context(analytics, scope_name):
          'sub': 'in the contracts', 'tone': 'neutral',
          'href': '#cd-map-section', 'metric': 'seedlings'},
     ]
-    delivery = field_delivery(real_ids)
-    if delivery is not None:
-        tiles.append({'label': 'Delivery', 'value': f"{delivery['pct']:.0f}%",
-                      'sub': (f"field counts, {_plural(delivery['sites'], 'site')}"),
-                      'tone': 'neutral'})   # plain: no section explains it yet
+    # Delivery: the planting records, with the field-checked figure beside
+    # it, since the records' planted counts are mostly copied from the
+    # contract and only field counts are checked on the ground.
+    delivery = records_delivery(real_ids)
+    field = field_delivery(real_ids)
+    if delivery is not None or field is not None:
+        main = delivery or field
+        if delivery is not None:
+            sub = f"planting records, {_plural(delivery['sites'], 'site')}"
+        else:
+            sub = f"field counts, {_plural(field['sites'], 'site')}"
+        if delivery is not None and field is not None:
+            sub += (f" · field-checked: {field['pct']:,.0f}% at "
+                    f"{_plural(field['sites'], 'site')}")
+        elif delivery is not None:
+            sub += " · none field-checked yet"
+        tiles.append({'label': 'Delivery', 'value': f"{main['pct']:,.0f}%",
+                      'sub': sub, 'tone': 'neutral',
+                      'href': '#cd-delivery', 'go': 'See sites'})
+    delivery_sites = delivery_by_site([s for s, _ in real])
     # Simulated: provincial and system admins only.
     if simulated_sites and current_cenro() is None:
         tiles.append({'label': 'Simulated sites',
@@ -460,6 +552,7 @@ def build_context(analytics, scope_name):
         'munis': munis, 'map_titles': map_titles,
         'scatter': scatter,
         'next_list': next_list, 'next_title': next_title,
+        'delivery_sites': delivery_sites,
         'target': TARGET,
         'min_monitored': MIN_MONITORED,
         'total_sites': total_sites,
