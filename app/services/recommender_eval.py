@@ -435,6 +435,101 @@ def _pct(value):
     return f"{value * 100:.0f}%"
 
 
+# The features in everyday words, for plain_summary().
+PLAIN_LABELS = {
+    "rainfall": "rainfall",
+    "elevation": "height above sea level",
+    "temperature": "temperature",
+    "soil": "soil type",
+    "salinity": "exposure to sea water",
+}
+
+
+def _and_list(words):
+    if len(words) < 2:
+        return "".join(words)
+    return ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def plain_summary(species_name, barangay, within_ranges, rows, cell, top_k,
+                  evaluated):
+    """
+    The whole panel in a few sentences for a reader who is not technical:
+    can it grow here, what to watch, what the province-wide figures say,
+    and what to do next. No scores and no metric names.
+
+    Returns {level, title, sentences}; level is "good", "check" or "poor".
+    """
+    def words(test):
+        return [PLAIN_LABELS[r["key"]] for r in rows if test(r)]
+
+    inside = words(lambda r: r["in_range"] is True)
+    outside = [r for r in rows if r["in_range"] is False]
+    unknown = words(lambda r: r["in_range"] is None)
+    far = words(lambda r: r["in_range"] is True and r["match"] == MATCH_WEAK)
+
+    sentences = []
+    if outside:
+        level = "poor"
+        title = f"{species_name} may have trouble growing in {barangay}."
+        sentences.append(
+            "Not suited here: "
+            + "; ".join(f"{PLAIN_LABELS[r['key']]} (this barangay: "
+                        f"{r['site_value']}, the tree: "
+                        + ", ".join(v.strip() for v in
+                                    r["species_value"].split(",")) + ")"
+                        for r in outside) + "."
+        )
+        if inside:
+            sentences.append(f"Suited here: {_and_list(inside)}.")
+    elif within_ranges:
+        level = "check" if far or unknown else "good"
+        title = f"{species_name} can grow in {barangay}."
+        sentences.append(
+            f"The {_and_list(inside)} here "
+            f"{'is' if len(inside) == 1 else 'are'} within what this tree "
+            "can live with."
+        )
+        if far:
+            sentences.append(
+                f"But it is not a perfect match: the {_and_list(far)} "
+                f"{'is' if len(far) == 1 else 'are'} acceptable, but not "
+                "close to the tree's usual conditions."
+            )
+        elif not unknown:
+            sentences.append("None of them is far from the tree's usual "
+                             "conditions, so it is a good one to consider.")
+    else:
+        level = "check"
+        title = (f"There is not enough information to say if {species_name} "
+                 f"can grow in {barangay}.")
+    if unknown:
+        sentences.append(f"We have no data to compare the "
+                         f"{_and_list(unknown)}, so check that yourself.")
+
+    if cell["recommended"]:
+        good = ("all of them" if cell["fp"] == 0
+                else f"{cell['tp']:,} of them" if cell["tp"] else "none of them")
+        text = (f"Out of {evaluated:,} barangays, the system puts this tree "
+                f"in its top {top_k} in {cell['recommended']:,}, and it can "
+                f"grow in {good}.")
+    else:
+        text = (f"The system does not put this tree in its top {top_k} in "
+                f"any of the {evaluated:,} barangays it checked.")
+    if cell["fn"]:
+        text += (f" It can also grow in {cell['fn']:,} "
+                 f"{'other ' if cell['recommended'] else ''}"
+                 f"barangay{'' if cell['fn'] == 1 else 's'} where other "
+                 "trees ranked higher, so a low rank does not mean it cannot "
+                 "grow.")
+    sentences.append(text)
+
+    sentences.append("This is a guide based on published information about "
+                     "the tree, not on past plantings. Visit the site before "
+                     "you decide.")
+    return {"level": level, "title": title, "sentences": sentences}
+
+
 def interpret_similarity(species_name, similarity, within_ranges, rows):
     """What the clicked species' score means for the clicked barangay."""
     if similarity >= 0.98:
@@ -650,6 +745,10 @@ def species_evaluation(species, location, locations, species_list,
             "top_k": corpus["top_k"],
             "ground_truth": "Published ecological tolerance ranges (Source A)",
         },
+        "summary": plain_summary(
+            species.specie_name, location.barangay, within, rows, cell,
+            corpus["top_k"], corpus["barangays_evaluated"]
+        ),
         "interpretation": {
             "similarity": interpret_similarity(
                 species.specie_name, similarity, within, rows

@@ -13,6 +13,8 @@ WHAT IS UNDER TEST
     4  the relevance label (is_within_ranges) uses the same rule:
        Ipil is within ranges inland, Api-api is not inland, Api-api is
        within ranges at a tidal barangay
+    5  the plain summary of the detail panel says the same as the label,
+       with no technical words
 
 RUN
 
@@ -96,6 +98,51 @@ def run():
           'Api-api' in names(r['recommendations']), names(r['recommendations']))
 
 
+def run_summary(client):
+    tidal = Location.query.filter_by(barangay='Tidal').one()
+    inland = Location.query.filter_by(barangay='Inland').one()
+    dry = place('Dry', 0)
+    dry.annual_rainfall_mm = 900
+    no_soil = place('No soil', 0)
+    no_soil.soil_texture = None
+    bare = TreeSpecie(specie_name='Bare', is_reference=True)
+    db.session.add(bare)
+    db.session.commit()
+    ids = {sp.specie_name: sp.tree_id for sp in TreeSpecie.query.all()}
+
+    def panel(name, loc):
+        d = client.get(f'/api/species-evaluation/{ids[name]}'
+                       f'?location_id={loc.location_id}').get_json()
+        s = d['summary']
+        return d, s['level'], s['title'] + ' ' + ' '.join(s['sentences'])
+
+    everything = ''
+    for name in ids:
+        for loc in (tidal, inland, dry, no_soil):
+            d, level, text = panel(name, loc)
+            everything += text.lower()
+            check(f'summary agrees with the label: {name}, {loc.barangay}',
+                  ('can grow in ' + loc.barangay + '.' in text
+                   and 'not enough' not in text)
+                  == d['site']['within_all_ranges'], text)
+    check('summary has no technical words', not any(
+        w in everything for w in ('cosine', 'precision', 'recall', 'f1',
+                                  'similarity', 'normalis', 'none,', 'nan')))
+    _, level, text = panel('Narra', dry)
+    check('summary names what is outside, with both values',
+          level == 'poor' and 'rainfall (this barangay: 900 mm, the tree: '
+          '1000 – 4000 mm)' in text, text)
+    _, level, text = panel('Api-api', inland)
+    check('summary: a tidal tree inland', level == 'poor'
+          and 'exposure to sea water (this barangay: inland' in text, text)
+    _, level, text = panel('Narra', no_soil)
+    check('summary says what has no data', level == 'check'
+          and 'no data to compare the soil type' in text, text)
+    _, level, text = panel('Bare', inland)
+    check('summary: nothing to compare',
+          level == 'check' and 'not enough information' in text, text)
+
+
 def main():
     app = create_app()
     app.config['TESTING'] = True
@@ -103,6 +150,7 @@ def main():
         with app.app_context():
             db.create_all()
             run()
+            run_summary(app.test_client())
     finally:
         shutil.rmtree(base.TMPDIR, ignore_errors=True)
     failed = RESULTS.count(False)

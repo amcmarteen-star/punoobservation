@@ -379,6 +379,30 @@
     color: var(--text-strong);
   }
 
+  /* the plain summary on top of the panel: green can grow, amber can grow
+     but check, red outside the tree's limits */
+  .rec-plain {
+    margin-top: 0.25rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--ok-line);
+    border-left: 4px solid #16a34a;
+    border-radius: 10px;
+    background: var(--ok-bg);
+    color: var(--text-strong);
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+  .rec-plain.is-check { border-color: var(--warn-line); border-left-color: var(--warn-text); background: var(--warn-bg); }
+  .rec-plain.is-poor { border-color: var(--danger-line); border-left-color: var(--danger-strong); background: var(--danger-bg); }
+  .rec-plain .k {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-body);
+  }
+  .rec-plain strong { display: block; font-size: 1.1rem; color: var(--text-heading); }
+  .rec-plain p { margin: 0.45rem 0 0; }
+
   .rec-caveat {
     border-left-color: var(--warn-text);
     background: var(--warn-bg);
@@ -1282,7 +1306,15 @@
               ? ' <span class="rec-sci">' + esc(sp.scientific_name) + '</span>'
               : '');
 
-        let html = '';
+        /* ---- 0. the whole panel in plain words ---- */
+        let html = '<section class="rec-plain is-' + esc(d.summary.level)
+          + '" aria-label="Summary in simple words">'
+          + '<span class="k">In simple words</span>'
+          + '<strong>' + esc(d.summary.title) + '</strong>'
+          + d.summary.sentences.map(function (s) {
+              return '<p>' + esc(s) + '</p>';
+            }).join('')
+          + '</section>';
 
         /* ---- 1. this barangay ---- */
         html += '<div class="rec-section">'
