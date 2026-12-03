@@ -5,7 +5,8 @@ Most organizations were recorded from DENR contract files and have no
 leader. Their real leader does not register a second copy: they claim the
 recorded one, and approval makes them its leader.
 
-    applicant sends -> Pending
+    applicant sends -> Pending   (at sign-up the CENRO sees it once the
+                                  applicant's email is verified)
     Pending   --approve--> Approved   (applicant becomes leader)
     Pending   --return-->  Returned   (note required)
     Pending   --reject-->  Rejected   (note required, final)
@@ -23,6 +24,7 @@ from app.extensions import db
 from app.models import (
     Location, Organization, OrganizationRegistration, Site, User,
 )
+from app.services.notify import notify
 from app.utils.jurisdiction import CENRO_MUNICIPALITIES, cenro_for_municipality
 from app.utils.organization import ensure_join_token, has_active_leader
 from app.utils.timeutil import manila_now
@@ -51,6 +53,8 @@ ORG_TYPES = (
     'School', 'Other',
 )
 
+# The proof is free text now: proof_type is 'Other' and proof_other holds
+# it. The other codes are on older applications.
 PROOF_TYPES = {
     'SEC': 'SEC registration',
     'CDA': 'CDA registration',
@@ -71,8 +75,8 @@ def municipalities():
 
 
 def proof_label(reg):
-    if reg.proof_type == 'Other' and reg.proof_other:
-        return f"Other: {reg.proof_other}"
+    if reg.proof_other:
+        return reg.proof_other
     return PROOF_TYPES.get(reg.proof_type, reg.proof_type)
 
 
@@ -246,12 +250,49 @@ def cenro_admin_ids(cenro):
         User.is_active.is_(True))}
 
 
+def claim_words(reg):
+    org = (db.session.get(Organization, reg.claimed_organization_id)
+           if reg.claimed_organization_id else None)
+    return (f", claims existing organization: {org.organization_name}"
+            if org else '')
+
+
+def tell_cenro(reg, applicant):
+    """Tell the covering CENRO about a new application."""
+    notify(cenro_admin_ids(reg.cenro),
+           f"{applicant.username} applied to register "
+           f"{reg.organization_name} ({reg.municipality})"
+           f"{claim_words(reg)}.", 'Membership',
+           registration_id=reg.registration_id)
+
+
+def mark_verified(user):
+    """
+    The user's email address is proven. An application sent with the
+    sign-up reaches the CENRO now. The caller commits.
+    """
+    if user.email_verified:
+        return
+    user.email_verified = True
+    reg = open_registration(user)
+    if reg:
+        tell_cenro(reg, user)
+
+
+def _visible():
+    """Open applications of people whose email is verified. An unverified
+    sign-up may be a fake, so nobody has to review it."""
+    return (OrganizationRegistration.query
+            .join(User, User.user_id == OrganizationRegistration.applicant_id)
+            .filter(OrganizationRegistration.status.in_(OPEN),
+                    User.email_verified.is_(True)))
+
+
 def pending_for(cenro):
     """The CENRO's list: waiting for it first, then waiting for the
     applicant, oldest first."""
-    rows = OrganizationRegistration.query.filter(
+    rows = _visible().filter(
         OrganizationRegistration.cenro == cenro,
-        OrganizationRegistration.status.in_(OPEN),
     ).order_by(OrganizationRegistration.submitted_at).all()
     return sorted(rows, key=lambda r: r.status != PENDING)
 
@@ -259,8 +300,7 @@ def pending_for(cenro):
 def same_open_applications(reg):
     """Other people's open applications for what looks like the same
     organization."""
-    return [r for r in OrganizationRegistration.query.filter(
-                OrganizationRegistration.status.in_(OPEN),
+    return [r for r in _visible().filter(
                 OrganizationRegistration.registration_id
                 != reg.registration_id).all()
             if (reg.claimed_organization_id

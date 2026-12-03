@@ -46,6 +46,7 @@ from app.models import (                                # noqa: E402
 )
 from app.routes import auth as auth_routes              # noqa: E402
 from app.routes import dashboard as dashboard_routes    # noqa: E402
+from app.routes import registration as registration_routes  # noqa: E402
 from app.routes import visits as visits_routes          # noqa: E402
 from app.services import mailer                         # noqa: E402
 from app.utils.jurisdiction import official_sites       # noqa: E402
@@ -400,6 +401,11 @@ def run(app, s):
         'username': 'new_resident', 'email_address': 'new@synthetic.test',
         'password': PASSWORD, 'confirmPassword': PASSWORD,
         'location_id': str(bacag.location_id), 'purpose': 'organization',
+        'organization_name': 'Bagong Tanim Society',
+        'organization_type': 'Association', 'municipality': 'Villasis',
+        'contact_name': 'New Resident', 'contact_number': '09171234567',
+        'proof_other': 'SEC registration',
+        'proof': (io.BytesIO(b'%PDF-1.4'), 'proof.pdf'),
     })
     base.fresh()
     user = User.query.filter_by(username='new_resident').first()
@@ -550,6 +556,10 @@ def main():
     real_doc = dashboard_routes.save_request_file
     dashboard_routes.save_request_file = (
         lambda f, _static, key, index: real_doc(f, temp, key, index))
+    real_proof = registration_routes.save_request_file
+    registration_routes.save_request_file = (
+        lambda f, _static, key, index, **kw: real_proof(
+            f, temp, key, index, **kw))
     real_photo = visits_routes.save_photo
     visits_routes.save_photo = (
         lambda f, _static, key, index: real_photo(f, temp, key, index))
@@ -563,6 +573,7 @@ def main():
             failed = print_results()
     finally:
         dashboard_routes.save_request_file = real_doc
+        registration_routes.save_request_file = real_proof
         visits_routes.save_photo = real_photo
         shutil.rmtree(base.TMPDIR, ignore_errors=True)
 

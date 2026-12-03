@@ -29,6 +29,7 @@ RUN
 Exit code 0 when every check passes, 1 otherwise.
 """
 
+import io
 import os
 import sys
 from unittest import mock
@@ -137,7 +138,8 @@ def run(app):
     r = client.get(f"/join/{s['token_a']}")
     check('1 link opens sign-up for the org',
           r.status_code == 200 and b'Joining' in r.data
-          and b'Synthetic Org A' in r.data)
+          and b'Synthetic Org A' in r.data
+          and b'name="organization_name"' not in r.data)
 
     r = client.get('/join/not-a-real-token')
     check('2 made-up link shows the message',
@@ -151,7 +153,8 @@ def run(app):
     page = client.get('/register?purpose=organization').get_data(as_text=True)
     check('3 registering an organization opens the sign-up form',
           'name="password"' in page
-          and 'name="purpose" value="organization"' in page)
+          and 'name="purpose" value="organization"' in page
+          and 'name="organization_name"' in page)
     r = client.post('/register/invite', data={
         'invite_link': f"http://x.test/join/{s['token_a']}"})
     check('3 a pasted link opens the invite',
@@ -176,7 +179,16 @@ def run(app):
     def signup(name, token, purpose=''):
         data = dict(base_form, username=name, purpose=purpose,
                     email_address=f'{name}@example.test', join_token=token)
-        with mock.patch('app.routes.auth._send_verification'):
+        if purpose:
+            data.update(organization_name='Bagong Tanim Society',
+                        organization_type='Association',
+                        municipality='Villasis', contact_name='Syn Plain',
+                        contact_number='09171234567',
+                        proof_other='SEC registration',
+                        proof=(io.BytesIO(b'%PDF-1.4'), 'proof.pdf'))
+        # no file is written: test_org_registration.py covers the proof
+        with mock.patch('app.routes.auth._send_verification'), \
+                mock.patch('app.routes.registration._save_files'):
             return client.post('/register', data=data)
 
     signup('syn_joiner', s['token_a'])

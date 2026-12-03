@@ -6,7 +6,9 @@ from app.utils.decorators import admin_required, superadmin_required
 from app.utils.audit import log_action
 from app.services.request_stage import AT_ORGANIZATION, cenro_problem
 from app.services.notify import active_leader_ids, notify
-from app.services.org_registration import recorded_organization
+from app.services.org_registration import (
+    mark_verified, recorded_organization,
+)
 from app.services.request_timeline import build_timeline
 import pandas as pd
 from datetime import datetime as dt
@@ -524,7 +526,7 @@ def mark_email_verified(user_id):
         flash(f"The email of '{user.username}' is already verified.",
               "warning")
         return redirect(url_for('admin.user_management'))
-    user.email_verified = True
+    mark_verified(user)
     log_action('mark_email_verified', 'users', user.user_id,
                f"Marked the email of '{user.username}' "
                f"({user.email_address}) as verified")
@@ -661,7 +663,7 @@ def reset_password(user_id):
     user.must_change_password = True
     # the administrator vouches for the holder, so a sign-up whose
     # verification email never arrived is not stuck
-    user.email_verified = True
+    mark_verified(user)
     user.password_changed_at = None
     # A reset is also how an administrator unlocks a locked login.
     user.failed_login_count = 0

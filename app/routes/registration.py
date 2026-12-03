@@ -19,15 +19,16 @@ from app.models import (
     User,
 )
 from app.services.monitoring import (
-    REGISTRATION_SUBDIR, is_request_document, save_request_file,
+    PROOF_EXT, REGISTRATION_SUBDIR, is_proof_document, save_request_file,
 )
 from app.services.notify import notify
 from app.services.org_registration import (
-    OPEN, ORG_TYPES, PENDING, PROOF_TYPES, RETURNED, REVIEW_ACTIONS,
+    OPEN, ORG_TYPES, PENDING, RETURNED, REVIEW_ACTIONS,
     SIMILAR_TEXT, WITHDRAWN, apply_approval, apply_decision,
-    approval_problem, can_review, can_see, cenro_admin_ids, find_matches,
-    match_reason, municipalities, name_taken, open_registration,
-    recorded_names, resolve_claim, same_open_applications,
+    approval_problem, can_review, can_see, cenro_admin_ids, claim_words,
+    find_matches, match_reason, municipalities, name_taken,
+    open_registration, proof_label, recorded_names, resolve_claim,
+    same_open_applications, tell_cenro,
 )
 from app.utils.audit import log_action
 from app.utils.decorators import login_required
@@ -40,8 +41,8 @@ from app.utils.timeutil import manila_now
 registration_bp = Blueprint('registration', __name__)
 
 FIELDS = ('organization_name', 'organization_type', 'municipality',
-          'contact_name', 'contact_number', 'contact_email', 'proof_type',
-          'proof_other', 'claim')
+          'contact_name', 'contact_number', 'contact_email', 'proof_other',
+          'claim')
 
 
 def _me():
@@ -69,10 +70,11 @@ def _detail_url(reg):
 
 
 # ----------------------------------------------------------------------
-# the form
+# the form. auth.register uses the functions without an underscore: signing
+# up to register an organization sends the application too.
 # ----------------------------------------------------------------------
 
-def _read_form():
+def read_form():
     return {k: (request.form.get(k) or '').strip() for k in FIELDS}
 
 
@@ -81,7 +83,7 @@ def _form_page(form, reg=None, errors=None):
     return render_template(
         'Orgregister.html', active_page='my_org', form=form, reg=reg,
         errors=errors or {},
-        org_types=ORG_TYPES, proof_types=PROOF_TYPES,
+        org_types=ORG_TYPES,
         municipalities=municipalities(), recorded_names=recorded_names(),
         check=_check(name) if name else None)
 
@@ -100,7 +102,7 @@ def _check(name):
     } for m in matches]}
 
 
-def _problems(form):
+def form_problems(form):
     """(values to save, {field: problem}). The CENRO comes from the
     municipality."""
     errors = {}
@@ -118,7 +120,7 @@ def _problems(form):
         errors['municipality'] = "Choose the municipality."
 
     if not form['contact_name'] or len(form['contact_name']) > FULL_NAME_MAX:
-        errors['contact_name'] = "Enter the contact person's name."
+        errors['contact_name'] = "Enter your full name."
     number = normalize_ph_mobile(form['contact_number'])
     if not number:
         errors['contact_number'] = "Enter a mobile number like 0917 123 4567."
@@ -127,11 +129,9 @@ def _problems(form):
                   or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email)):
         errors['contact_email'] = "Enter a valid email, or leave it empty."
 
-    if form['proof_type'] not in PROOF_TYPES:
-        errors['proof_type'] = "Choose the type of proof."
-    other = form['proof_other'] if form['proof_type'] == 'Other' else ''
-    if form['proof_type'] == 'Other' and not 0 < len(other) <= 100:
-        errors['proof_other'] = "Say what it is, in 100 characters or fewer."
+    if not 0 < len(form['proof_other']) <= 100:
+        errors['proof_other'] = ("Enter your proof of registration, in 100 "
+                                 "characters or fewer.")
 
     claimed = None
     if 'organization_name' not in errors and cenro:
@@ -146,14 +146,14 @@ def _problems(form):
         'contact_name': form['contact_name'],
         'contact_number': number,
         'contact_email': email or None,
-        'proof_type': form['proof_type'],
-        'proof_other': other or None,
+        'proof_type': 'Other',
+        'proof_other': form['proof_other'],
         'claimed_organization_id': (claimed.organization_id if claimed
                                     else None),
     }, errors
 
 
-def _files(required):
+def proof_files(required):
     """(chosen files, problem)"""
     files = [f for f in request.files.getlist('proof') if f and f.filename]
     if not files:
@@ -161,8 +161,9 @@ def _files(required):
                        else None)
     problem = upload_problem(
         files, max_files=current_app.config['MAX_REQUEST_FILES'])
-    if problem is None and not all(is_request_document(f) for f in files):
-        problem = "The proof must be images or PDF files."
+    if problem is None and not all(is_proof_document(f) for f in files):
+        problem = ("The proof must be PDF, Word (.doc, .docx) or photo "
+                   "(.jpg, .png, .heic) files.")
     return files, problem
 
 
@@ -173,14 +174,14 @@ def _save_files(reg, files, paths):
     for index, f in enumerate(files, start=first):
         rel, digest, mime = save_request_file(
             f, current_app.static_folder, reg.registration_id, index,
-            subdir=REGISTRATION_SUBDIR, prefix='reg')
+            subdir=REGISTRATION_SUBDIR, prefix='reg', allowed=PROOF_EXT)
         paths.append(os.path.join(current_app.static_folder, rel))
         reg.documents.append(OrganizationRegistrationDocument(
             file_url=rel, original_name=f.filename[:255], file_hash=digest,
             mime_type=mime))
 
 
-def _remove(paths):
+def remove_files(paths):
     for path in paths:
         try:
             os.remove(path)
@@ -188,11 +189,25 @@ def _remove(paths):
             pass
 
 
-def _claim_words(reg):
-    org = (db.session.get(Organization, reg.claimed_organization_id)
-           if reg.claimed_organization_id else None)
-    return (f", claims existing organization: {org.organization_name}"
-            if org else '')
+def add_application(user, values, files, paths):
+    """
+    A new application, with its files. The caller commits, and removes
+    `paths` if that fails. The CENRO is told now, or once the applicant's
+    email is verified (mark_verified).
+    """
+    reg = OrganizationRegistration(applicant_id=user.user_id,
+                                   status=PENDING, **values)
+    db.session.add(reg)
+    db.session.flush()
+    _save_files(reg, files, paths)
+    if user.email_verified:
+        tell_cenro(reg, user)
+    log_action('register_org', 'organization_registration',
+               reg.registration_id,
+               f"{user.username} applied to register "
+               f"{reg.organization_name} (CENRO {reg.cenro})"
+               f"{claim_words(reg)}")
+    return reg
 
 
 @registration_bp.route('/org/register', methods=['GET', 'POST'])
@@ -216,9 +231,9 @@ def register():
                     contact_email=user.email_address)
         return _form_page(form)
 
-    form = _read_form()
-    values, errors = _problems(form)
-    files, problem = _files(required=True)
+    form = read_form()
+    values, errors = form_problems(form)
+    files, problem = proof_files(required=True)
     if problem:
         errors['proof'] = problem
     elif errors and files:
@@ -230,29 +245,16 @@ def register():
 
     paths = []
     try:
-        reg = OrganizationRegistration(applicant_id=user.user_id,
-                                       status=PENDING, **values)
-        db.session.add(reg)
-        db.session.flush()
-        _save_files(reg, files, paths)
-        notify(cenro_admin_ids(reg.cenro),
-               f"{user.username} applied to register "
-               f"{reg.organization_name} ({reg.municipality})"
-               f"{_claim_words(reg)}.", 'Membership',
-               registration_id=reg.registration_id)
-        log_action('register_org', 'organization_registration',
-                   reg.registration_id,
-                   f"Applied to register {reg.organization_name} "
-                   f"(CENRO {reg.cenro}){_claim_words(reg)}")
+        reg = add_application(user, values, files, paths)
         db.session.commit()
     except IntegrityError:
         # the form was sent twice: the first one stands
         db.session.rollback()
-        _remove(paths)
+        remove_files(paths)
         return redirect(url_for('registration.register'))
     except Exception:
         db.session.rollback()
-        _remove(paths)
+        remove_files(paths)
         raise
 
     flash(f"Application sent to CENRO {reg.cenro}. You will be notified of "
@@ -261,9 +263,9 @@ def register():
 
 
 @registration_bp.route('/org/register/check')
-@login_required
 def check_name():
-    """Recorded organizations with a similar name, while typing."""
+    """Recorded organizations with a similar name, while typing. Open to
+    guests: the sign-up form asks too."""
     return jsonify(_check((request.args.get('name') or '')[:150]))
 
 
@@ -282,12 +284,13 @@ def edit(registration_id):
 
     if request.method == 'GET':
         form = {k: getattr(reg, k, None) or '' for k in FIELDS}
+        form['proof_other'] = proof_label(reg)      # older ones have a code
         form['claim'] = str(reg.claimed_organization_id or 'different')
         return _form_page(form, reg)
 
-    form = _read_form()
-    values, errors = _problems(form)
-    files, problem = _files(required=not reg.documents)
+    form = read_form()
+    values, errors = form_problems(form)
+    files, problem = proof_files(required=not reg.documents)
     if problem:
         errors['proof'] = problem
     elif errors and files:
@@ -306,16 +309,16 @@ def edit(registration_id):
         _save_files(reg, files, paths)
         notify(cenro_admin_ids(reg.cenro),
                f"{user.username} changed and sent again the application for "
-               f"{reg.organization_name}{_claim_words(reg)}.", 'Membership',
+               f"{reg.organization_name}{claim_words(reg)}.", 'Membership',
                registration_id=reg.registration_id)
         log_action('resubmit_org_registration', 'organization_registration',
                    reg.registration_id,
                    f"Sent again: {reg.organization_name} (CENRO {reg.cenro})"
-                   f"{_claim_words(reg)}, {len(files)} new file(s)")
+                   f"{claim_words(reg)}, {len(files)} new file(s)")
         db.session.commit()
     except Exception:
         db.session.rollback()
-        _remove(paths)
+        remove_files(paths)
         raise
     flash(f"Sent again to CENRO {reg.cenro}.", "success")
     return redirect(_detail_url(reg))

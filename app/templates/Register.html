@@ -1,4 +1,7 @@
-{% from 'partials/_assets.html' import asset_v %}{% from 'partials/_place_picker.html' import place_picker %}<!DOCTYPE html>
+{% from 'partials/_assets.html' import asset_v %}{% from 'partials/_place_picker.html' import place_picker %}{# The problem with one field, under it. #}
+{% macro problem(field) %}{% if errors[field] %}<p class="lg-error" id="{{ field }}-error">{{ errors[field] }}</p>{% endif %}{% endmacro %}
+{% macro marked(field) %}{% if errors[field] %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}{% endmacro %}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -73,21 +76,22 @@
                     {% endif %}
                 {% endwith %}
 
-                <form action="{{ url_for('auth.register') }}" method="POST" id="register_form">
+                <form action="{{ url_for('auth.register') }}" method="POST" id="register_form" enctype="multipart/form-data">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if join %}
                     <p class="lg-hint">Joining <strong>{{ join.name }}</strong>. The organization approves you after you sign up.</p>
                     <input type="hidden" name="join_token" value="{{ join.token }}">
                     {% else %}
-                    <p class="lg-hint">First your account. After you sign in, you fill in the organization's details and your CENRO checks them.</p>
+                    <p class="lg-hint">Your CENRO checks the application after you verify your email. Once approved, you are the organization's leader.</p>
                     <input type="hidden" name="purpose" value="organization">
                     {% endif %}
-                    {# Two steps in one form: the account first, then where the
-                       person is and who they are with. Both are sent together
-                       on Sign up. #}
-                    <ol class="lg-steps" aria-label="Sign-up steps">
+                    {# Steps in one form, all sent together on Sign up. An
+                       invited person has only the account and the location. #}
+                    <ol class="lg-steps{{ '' if join else ' is-long' }}" aria-label="Sign-up steps">
                         <li class="is-current" data-step-dot="1"><span>1</span>Account</li>
-                        <li data-step-dot="2"><span>2</span>Location</li>
+                        {% for step in (['Location'] if join else ['Organization', 'Applicant', 'Proof']) %}
+                        <li data-step-dot="{{ loop.index + 1 }}"><span>{{ loop.index + 1 }}</span>{{ step }}</li>
+                        {% endfor %}
                     </ol>
 
                     <fieldset class="lg-step" data-step="1">
@@ -155,24 +159,123 @@
                             </p>
                         </div>
 
-                        <button type="button" class="lg-submit" id="regNext">Next</button>
+                        <button type="button" class="lg-submit" data-step-next>Next</button>
                     </fieldset>
 
+                    {% if not join %}
                     <fieldset class="lg-step" data-step="2" hidden>
-                        <legend class="visually-hidden">Location</legend>
+                        <legend class="visually-hidden">Organization</legend>
+                        <div class="lg-field">
+                            <label for="organization_name">Organization name</label>
+                            <div class="lg-input">
+                                <input type="text" id="organization_name" name="organization_name"
+                                       placeholder="Enter the organization's name"
+                                       minlength="3" maxlength="150" autocomplete="organization"
+                                       data-check-url="{{ url_for('registration.check_name') }}"
+                                       value="{{ form.get('organization_name', '') }}" {{ marked('organization_name') }}
+                                       required>
+                            </div>
+                            {{ problem('organization_name') }}
+                            {# similar recorded organizations: org-name-check.js #}
+                            <div id="or-matches" data-claim="{{ form.get('claim', '') }}" aria-live="polite"></div>
+                        </div>
+                        <div class="lg-field">
+                            <label for="organization_type">Type</label>
+                            <div class="lg-input">
+                                <select id="organization_type" name="organization_type" {{ marked('organization_type') }} required>
+                                    <option value="">Choose a type</option>
+                                    {% for t in org_types %}<option {% if form.get('organization_type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            {{ problem('organization_type') }}
+                        </div>
+                        {{ place_picker(places=org_places, prefix='org_', municipality_only=true,
+                                        selected_muni=form.get('municipality', ''),
+                                        required=true, field_class='lg-field',
+                                        input_wrap='lg-input',
+                                        muni_label="Organization's municipality / city") }}
+                        <div class="lg-field lg-under">
+                            <p class="lg-hint">This decides which CENRO checks your application.</p>
+                            {{ problem('municipality') }}
+                        </div>
+                        <div class="lg-step-actions">
+                            <button type="button" class="lg-step-back" data-step-back>Back</button>
+                            <button type="button" class="lg-submit" data-step-next>Next</button>
+                        </div>
+                    </fieldset>
+                    {% endif %}
+
+                    <fieldset class="lg-step" data-step="{{ 2 if join else 3 }}" hidden>
+                        <legend class="visually-hidden">{{ 'Location' if join else 'Applicant' }}</legend>
+                        {% if not join %}
+                        <div class="lg-field">
+                            <label for="contact_name">Your full name</label>
+                            <div class="lg-input">
+                                <input type="text" id="contact_name" name="contact_name"
+                                       placeholder="Enter your full name" maxlength="120" autocomplete="name"
+                                       value="{{ form.get('contact_name', '') }}" {{ marked('contact_name') }}
+                                       required>
+                            </div>
+                            <p class="lg-hint">You are the applicant and the contact person.</p>
+                            {{ problem('contact_name') }}
+                        </div>
+                        <div class="lg-field">
+                            <label for="contact_number">Contact number</label>
+                            <div class="lg-input">
+                                <input type="tel" id="contact_number" name="contact_number"
+                                       placeholder="0917 123 4567" maxlength="20" autocomplete="tel"
+                                       pattern="\s*(\+63|0)[\s\-]*9([\s\-]*[0-9]){9}\s*" title="Enter a mobile number like 0917 123 4567."
+                                       value="{{ form.get('contact_number', '') }}" {{ marked('contact_number') }}
+                                       required>
+                            </div>
+                            {{ problem('contact_number') }}
+                        </div>
+                        {% endif %}
                         {# The shared place picker. Pangasinan is the only province,
                            so there is no province box. #}
                         {{ place_picker(places=locations, id_name='location_id',
                                         selected_id=form.get('location_id', ''),
                                         required=true, field_class='lg-field',
                                         input_wrap='lg-input',
-                                        muni_label='Municipality / City') }}
+                                        muni_label='Municipality / City' if join else 'Your municipality / city',
+                                        brgy_label='Barangay' if join else 'Your barangay') }}
 
                         <div class="lg-step-actions">
-                            <button type="button" class="lg-step-back" id="regBack">Back</button>
+                            <button type="button" class="lg-step-back" data-step-back>Back</button>
+                            {% if join %}<button type="submit" class="lg-submit">Sign up</button>
+                            {% else %}<button type="button" class="lg-submit" data-step-next>Next</button>{% endif %}
+                        </div>
+                    </fieldset>
+
+                    {% if not join %}
+                    <fieldset class="lg-step" data-step="4" hidden>
+                        <legend class="visually-hidden">Proof of registration</legend>
+                        <div class="lg-field">
+                            <label for="proof_other">Proof of registration</label>
+                            <div class="lg-input">
+                                <input type="text" id="proof_other" name="proof_other"
+                                       placeholder="Example: SEC registration" maxlength="100"
+                                       value="{{ form.get('proof_other', '') }}" {{ marked('proof_other') }}
+                                       required>
+                            </div>
+                            <p class="lg-hint">SEC, CDA or DOLE registration, LGU accreditation, or another document.</p>
+                            {{ problem('proof_other') }}
+                        </div>
+                        <div class="lg-field">
+                            <label for="proof">Documents</label>
+                            <input type="file" id="proof" name="proof" multiple
+                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic" data-upload-zone
+                                   data-max-files="{{ app_limits.maxRequestFiles }}" data-max-mb="{{ app_limits.maxFileMb }}" {{ marked('proof') }}>
+                            <p class="lg-hint">PDF, Word or photos. Up to {{ app_limits.maxRequestFiles }} files, {{ app_limits.maxFileMb }} MB each. Only you and your CENRO can open them.</p>
+                            <p class="lg-error" id="proof-missing" role="alert" hidden>Attach your proof of registration.</p>
+                            {{ problem('proof') }}
+                        </div>
+                        <div class="lg-step-actions">
+                            <button type="button" class="lg-step-back" data-step-back>Back</button>
                             <button type="submit" class="lg-submit">Sign up</button>
                         </div>
                     </fieldset>
+                    {% endif %}
                 </form>
 
                 <p class="lg-register">Already have an account? <a href="{{ url_for('auth.login', next=url_for('organization.join_page', token=join.token) if join else url_for('registration.register')) }}">Log in</a></p>
@@ -181,47 +284,95 @@
     </div>
 
     <script src="{{ url_for('static', filename='javascript/script.js') }}"></script>
+    {% if not join %}
+    <script src="{{ url_for('static', filename='js/upload.js', v=asset_v) }}"></script>
+    <script src="{{ url_for('static', filename='js/org-name-check.js', v=asset_v) }}"></script>
+    {% endif %}
     <script>
-      /* Step 1 must be valid, and the passwords must match, before step 2
-         opens. Back returns to step 1 with everything kept. */
+      /* A step must be valid before the next one opens. Back keeps
+         everything. */
       (function () {
         var form = document.getElementById("register_form");
-        var steps = form.querySelectorAll(".lg-step");
+        var steps = Array.from(form.querySelectorAll(".lg-step"));
         var dots = form.querySelectorAll("[data-step-dot]");
+        var proof = document.getElementById("proof");
+        var now = 1;
+
         function show(n) {
-          steps.forEach(function (st) { st.hidden = st.dataset.step !== String(n); });
+          now = n;
+          steps.forEach(function (st, i) { st.hidden = i !== n - 1; });
           dots.forEach(function (d) {
             var k = Number(d.dataset.stepDot);
             d.classList.toggle("is-current", k === n);
             d.classList.toggle("is-done", k < n);
           });
-          var first = steps[n - 1].querySelector("input, select");
+          var first = steps[n - 1].querySelector("input:not([type=hidden]), select");
           if (first) first.focus();
         }
-        document.getElementById("regNext").addEventListener("click", function () {
-          var fields = steps[0].querySelectorAll("input");
-          for (var i = 0; i < fields.length; i++) {
-            if (!fields[i].checkValidity()) { fields[i].reportValidity(); return; }
+
+        // true when step n is complete; otherwise opens it at the problem
+        function ready(n) {
+          var step = steps[n - 1];
+          function stop() { if (now !== n) show(n); return false; }
+          var bad = Array.from(step.querySelectorAll("input, select")).find(function (f) {
+            return !f.checkValidity();
+          });
+          if (bad) { stop(); bad.reportValidity(); return false; }
+
+          if (n === 1) {
+            var pw = document.getElementById("password");
+            var cpw = document.getElementById("confirmPassword");
+            if (pw.value !== cpw.value) {
+              document.getElementById("error-message").hidden = false;
+              cpw.classList.add("has-error");
+              cpw.setAttribute("aria-invalid", "true");
+              stop(); cpw.focus();
+              return false;
+            }
           }
-          var pw = document.getElementById("password");
-          var cpw = document.getElementById("confirmPassword");
-          if (pw.value !== cpw.value) {
-            document.getElementById("error-message").hidden = false;
-            cpw.classList.add("has-error");
-            cpw.setAttribute("aria-invalid", "true");
-            cpw.focus();
-            return;
+          var place = step.querySelector("[data-place-picker]");
+          var picked = place && PlacePicker.get(place);
+          var muni = place && place.querySelector('[data-role="municipality"]');
+          var brgy = place && place.querySelector('[data-role="barangay"]');
+          var box = !place ? null : !picked.municipality() ? muni
+            : brgy && !picked.barangay() ? brgy : null;
+          if (box) {
+            stop();
+            box.setCustomValidity("Choose a " + (box === muni ? "municipality" : "barangay") + " from the list.");
+            box.reportValidity();
+            box.setCustomValidity("");
+            return false;
           }
-          show(2);
+          if (proof && step.contains(proof)) {
+            var missing = !proof.files.length;
+            document.getElementById("proof-missing").hidden = !missing;
+            if (missing) return stop();
+          }
+          return true;
+        }
+
+        form.addEventListener("click", function (e) {
+          if (e.target.closest("[data-step-next]")) { if (ready(now)) show(now + 1); }
+          else if (e.target.closest("[data-step-back]")) show(now - 1);
         });
-        document.getElementById("regBack").addEventListener("click", function () { show(1); });
-        // Enter in step 1 goes to the next step instead of submitting.
-        steps[0].addEventListener("keydown", function (e) {
-          if (e.key === "Enter" && e.target.tagName === "INPUT") {
-            e.preventDefault();
-            document.getElementById("regNext").click();
-          }
+        // Enter goes to the next step instead of submitting.
+        form.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" || e.target.tagName !== "INPUT" || e.defaultPrevented) return;
+          if (now === steps.length) return;
+          e.preventDefault();
+          if (ready(now)) show(now + 1);
         });
+        if (proof) proof.addEventListener("change", function () {
+          document.getElementById("proof-missing").hidden = true;
+        });
+        // The browser cannot point at a field in a hidden step, so the
+        // steps are checked here. Capture: before the other submit handlers.
+        form.noValidate = true;
+        form.addEventListener("submit", function (e) {
+          for (var n = 1; n <= steps.length; n++) {
+            if (!ready(n)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+          }
+        }, true);
       })();
     </script>
 </body>

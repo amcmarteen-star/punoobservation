@@ -10,9 +10,16 @@ from flask import (
     current_app, jsonify,
 )
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import User, Organization, Location, Site
 from app.services.mailer import email_link, external_url, send_template
+from app.routes.registration import (
+    add_application, form_problems, proof_files, read_form, remove_files,
+)
+from app.services.org_registration import (
+    ORG_TYPES, mark_verified, municipalities,
+)
 from app.utils.audit import log_action, log_login
 from app.utils.security import password_problem
 from app.utils.timeutil import manila_now
@@ -31,16 +38,19 @@ def _register_choices():
     ]
 
 
-def _render_register(error=None, org=None):
+def _render_register(error=None, org=None, errors=None):
     """The sign-up form. org is set when the person came through an invite
     link: the page then names the organization and carries the link's token.
-    Without it, the account is for registering an organization.
+    Without it, the account is for registering an organization, and the
+    form asks for the application too. errors are its {field: problem}.
     """
     join = ({"name": org.organization_name, "token": org.join_token}
             if org else None)
     return render_template(
         'Register.html', error=error, form=request.form,
-        locations=_register_choices(), join=join,
+        locations=_register_choices(), join=join, errors=errors or {},
+        org_types=ORG_TYPES,
+        org_places=[{"municipality": m} for m in municipalities()],
     )
 
 
@@ -65,8 +75,9 @@ def open_invite():
 def register():
     """
     Two ways in, no open sign-up: an invite link (a pending member), or
-    registering an organization (no organization until the CENRO approves
-    the application, which is filled in after signing in).
+    registering an organization. The second sends the application with the
+    account: the CENRO sees it once the email is verified, and there is no
+    organization until it approves.
     """
     if session.get('user_id'):
         return redirect(url_for('dashboard.index'))
@@ -116,6 +127,20 @@ def register():
         if existing_user:
             return _render_register("Username or Email already exists!", org)
 
+        # The application. Everything is checked before anything is saved.
+        values, files = None, []
+        if org is None:
+            form = read_form()
+            form['contact_email'] = email_address
+            values, errors = form_problems(form)
+            files, problem = proof_files(required=True)
+            if problem:
+                errors['proof'] = problem
+            if errors:
+                return _render_register(
+                    "Please fix the marked fields. Enter your password and "
+                    "choose your files again.", errors=errors)
+
         new_user = User(
             username=username,
             email_address=email_address,
@@ -132,14 +157,33 @@ def register():
             new_user.org_status = 'pending'
         new_user.set_password(password)
 
-        db.session.add(new_user)
-        db.session.commit()
+        paths = []
+        try:
+            db.session.add(new_user)
+            db.session.flush()
+            if values:
+                new_user.full_name = values['contact_name']
+                new_user.contact_number = values['contact_number']
+                reg = add_application(new_user, values, files, paths)
+                next_step = (" Your application then goes to CENRO "
+                             f"{reg.cenro}.")
+            else:
+                next_step = ""
+            db.session.commit()
+        except IntegrityError:
+            # the form was sent twice, or someone took the name just now
+            db.session.rollback()
+            remove_files(paths)
+            return _render_register("Username or Email already exists!", org)
+        except Exception:
+            db.session.rollback()
+            remove_files(paths)
+            raise
 
         _send_verification(new_user)
         flash("Almost done. We sent a link to your email address. Open it to "
-              "verify your account, then sign in"
-              + ("" if org else " to register your organization")
-              + ". Check your spam folder too.", "success")
+              "verify your account, then sign in." + next_step
+              + " Check your spam folder too.", "success")
         return redirect(url_for('auth.login'))
 
     if purpose == REGISTER_ORG:
@@ -377,7 +421,7 @@ def reset_password(token):
         user.failed_login_count = 0
         user.locked_until = None
         # the link arrived at that address, which is what verifying proves
-        user.email_verified = True
+        mark_verified(user)
         log_action('password_reset', 'users', user.user_id,
                    "Password changed with an emailed reset link")
         db.session.commit()
@@ -449,7 +493,7 @@ def verify_email(token):
         return render_template('Resendverification.html', invalid=problem)
 
     if not user.email_verified:
-        user.email_verified = True
+        mark_verified(user)
         log_action('verify_email', 'users', user.user_id,
                    "Email address verified")
         db.session.commit()

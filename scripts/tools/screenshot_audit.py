@@ -280,7 +280,6 @@ def fill_with_errors(page):
     page.fill('#organization_name', 'Samahang Magsasaka ng Upper Bacag')
     page.select_option('#municipality', 'Villasis')
     page.fill('#contact_number', '123')
-    page.select_option('#proof_type', 'Other')
     page.set_input_files('#proof', {'name': 'proof.pdf',
                                     'mimeType': 'application/pdf',
                                     'buffer': b'%PDF-1.4'})

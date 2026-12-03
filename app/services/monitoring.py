@@ -763,6 +763,34 @@ def save_photo(file_storage, static_folder, report_id, index):
 REQUEST_SUBDIR = os.path.join("uploads", "requests")
 REGISTRATION_SUBDIR = os.path.join("uploads", "registrations")
 ALLOWED_DOC_EXT = {".jpg", ".jpeg", ".png", ".heic", ".pdf"}
+# A proof of registration may also be a Word file.
+WORD_TYPES = {
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument"
+             ".wordprocessingml.document",
+}
+PROOF_EXT = ALLOWED_DOC_EXT | set(WORD_TYPES)
+
+# (offset, bytes) each type starts with. The sign-up form takes files from
+# people with no account, so the name alone is not trusted.
+_SIGNATURES = {
+    ".pdf": (0, b"%PDF"), ".png": (0, b"\x89PNG"),
+    ".jpg": (0, b"\xff\xd8\xff"), ".jpeg": (0, b"\xff\xd8\xff"),
+    ".heic": (4, b"ftyp"), ".docx": (0, b"PK\x03\x04"),
+    ".doc": (0, b"\xd0\xcf\x11\xe0"),
+}
+
+
+def is_proof_document(file_storage):
+    """True for an image, PDF or Word file whose content fits its name."""
+    ext = os.path.splitext(file_storage.filename or "")[1].lower()
+    if ext not in PROOF_EXT:
+        return False
+    offset, start = _SIGNATURES[ext]
+    file_storage.stream.seek(0)
+    head = file_storage.stream.read(16)
+    file_storage.stream.seek(0)
+    return head[offset:offset + len(start)] == start
 
 
 def is_request_document(file_storage):
@@ -773,10 +801,11 @@ def is_request_document(file_storage):
 
 
 def save_request_file(file_storage, static_folder, request_id, index,
-                      subdir=REQUEST_SUBDIR, prefix="req"):
+                      subdir=REQUEST_SUBDIR, prefix="req",
+                      allowed=ALLOWED_DOC_EXT):
     """
     Save one request attachment, or a proof of registration when given
-    REGISTRATION_SUBDIR.
+    REGISTRATION_SUBDIR and PROOF_EXT.
 
     Returns (relative_path, sha256, mime_type) or None if the extension
     is not allowed.
@@ -786,7 +815,7 @@ def save_request_file(file_storage, static_folder, request_id, index,
     that must carry EXIF.
     """
     ext = os.path.splitext(file_storage.filename or "")[1].lower()
-    if ext not in ALLOWED_DOC_EXT:
+    if ext not in allowed:
         return None
 
     folder = os.path.join(static_folder, subdir)
@@ -801,7 +830,10 @@ def save_request_file(file_storage, static_folder, request_id, index,
     name = f"{prefix}{request_id}_{index}_{stamp}{ext}"
     file_storage.save(os.path.join(folder, name))
 
-    mime = "application/pdf" if ext == ".pdf" else f"image/{ext.lstrip('.')}"
+    if ext == ".pdf":
+        mime = "application/pdf"
+    else:
+        mime = WORD_TYPES.get(ext) or f"image/{ext.lstrip('.')}"
     rel = f"{subdir}/{name}".replace("\\", "/")
 
     return rel, digest, mime

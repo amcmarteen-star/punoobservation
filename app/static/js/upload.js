@@ -3,8 +3,8 @@
  *
  * 1. Any <input type="file" data-upload-zone> becomes a drop zone. Files
  *    can be dropped on it or browsed for; chosen files are listed with
- *    their size and a remove button. Files over data-max-mb, or not
- *    matching the input's accept list, are refused with a warning and
+ *    their size and a remove button. Files over data-max-mb, past
+ *    data-max-files, or not matching the input's accept list, are refused with a warning and
  *    never sent. The input itself stays in the form (visually hidden) and
  *    holds exactly the files listed, so the form posts them as before.
  *
@@ -94,6 +94,7 @@
 
         var maxMb = parseFloat(input.dataset.maxMb || "10");
         var maxBytes = maxMb * 1024 * 1024;
+        var maxFiles = parseInt(input.dataset.maxFiles || "0", 10);   // 0: any number
         var accept = input.getAttribute("accept") || "";
         var multiple = input.multiple;
         var kept = [];   // the files currently chosen
@@ -168,7 +169,12 @@
                 var dup = kept.some(function (k) {
                     return k.name === f.name && k.size === f.size && k.lastModified === f.lastModified;
                 });
-                if (!dup) kept.push(f);
+                if (dup) return;
+                if (maxFiles && kept.length >= maxFiles) {
+                    problems.push(f.name + ": attach at most " + maxFiles + " files.");
+                    return;
+                }
+                kept.push(f);
             });
             sync();
             showErrors(problems);

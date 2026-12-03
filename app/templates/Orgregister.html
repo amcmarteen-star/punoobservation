@@ -50,12 +50,13 @@
     <div class="um-field">
       <label for="organization_name">Name <span class="um-req">*</span></label>
       <input type="text" name="organization_name" id="organization_name" maxlength="150" required
-             list="or-names" autocomplete="off" value="{{ form.organization_name }}" {{ marked('organization_name') }}>
+             list="or-names" autocomplete="off" placeholder="Enter the organization's name"
+             data-check-url="{{ url_for('registration.check_name') }}" value="{{ form.organization_name }}" {{ marked('organization_name') }}>
       <datalist id="or-names">{% for n in recorded_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>
       <p class="um-field-hint">Start typing. If your organization is in the list, choose it.</p>
       {{ problem('organization_name') }}
-      {# Filled here after an error, and by the script below while typing. #}
-      <div id="or-matches" aria-live="polite">
+      {# Filled here after an error, and by org-name-check.js while typing. #}
+      <div id="or-matches" data-claim="{{ form.claim }}" aria-live="polite">
         {% if check and check.taken %}
         {% if not errors.organization_name %}<div class="or-match"><p>{{ check.message }}</p></div>{% endif %}
         {% elif check and check.matches %}
@@ -95,11 +96,11 @@
   <div class="um-panel">
     <div class="um-panel-head">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <h3>Contact person</h3>
+      <h3>Applicant</h3>
     </div>
     <div class="um-field">
       <label for="contact_name">Full name <span class="um-req">*</span></label>
-      <input type="text" name="contact_name" id="contact_name" maxlength="120" required value="{{ form.contact_name }}" {{ marked('contact_name') }}>
+      <input type="text" name="contact_name" id="contact_name" maxlength="120" required placeholder="Enter your full name" value="{{ form.contact_name }}" {{ marked('contact_name') }}>
       {{ problem('contact_name') }}
     </div>
     <div class="um-field">
@@ -120,25 +121,18 @@
       <h3>Proof of registration</h3>
     </div>
     <div class="um-field">
-      <label for="proof_type">Type of proof <span class="um-req">*</span></label>
-      <select name="proof_type" id="proof_type" required {{ marked('proof_type') }}>
-        <option value="">Choose the proof</option>
-        {% for value, text in proof_types.items() %}<option value="{{ value }}" {% if form.proof_type == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
-      </select>
-      {{ problem('proof_type') }}
-    </div>
-    <div class="um-field" id="proof-other-field">
-      <label for="proof_other">What is it? <span class="um-req">*</span></label>
-      <input type="text" name="proof_other" id="proof_other" maxlength="100" value="{{ form.proof_other }}" {{ marked('proof_other') }}>
+      <label for="proof_other">Proof of registration <span class="um-req">*</span></label>
+      <input type="text" name="proof_other" id="proof_other" maxlength="100" required placeholder="Example: SEC registration" value="{{ form.proof_other }}" {{ marked('proof_other') }}>
+      <p class="um-field-hint">SEC, CDA or DOLE registration, LGU accreditation, or another document.</p>
       {{ problem('proof_other') }}
     </div>
     <div class="um-field">
       <label for="proof">Documents {% if not reg %}<span class="um-req">*</span>{% endif %}</label>
-      <input type="file" name="proof" id="proof" class="form-control" multiple accept="image/*,.pdf"
+      <input type="file" name="proof" id="proof" class="form-control" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic"
              data-upload-zone data-photo-preview data-photo-label="Proof of registration"
              data-max-files="{{ app_limits.maxRequestFiles }}" data-max-mb="{{ app_limits.maxFileMb }}" {{ marked('proof') }}>
       <p class="um-field-hint">
-        Images or PDF, up to {{ app_limits.maxRequestFiles }} files of {{ app_limits.maxFileMb }} MB each.
+        PDF, Word or photos, up to {{ app_limits.maxRequestFiles }} files of {{ app_limits.maxFileMb }} MB each.
         Only you and your CENRO can open them.
         {% if reg %}The files you already sent are kept. Add more only if needed.{% endif %}
       </p>
@@ -154,63 +148,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
-  (function () {
-    var name = document.getElementById("organization_name");
-    var box = document.getElementById("or-matches");
-    var last = name.value.trim();
-    var timer = null;
-
-    function el(tag, text) {
-      var e = document.createElement(tag);
-      if (text) e.textContent = text;
-      return e;
-    }
-    function choice(value, text, small, disabled) {
-      var label = el("label"), input = el("input"), span = el("span", text);
-      input.type = "radio"; input.name = "claim"; input.value = value;
-      input.required = true; input.disabled = disabled;
-      if (small) span.appendChild(el("small", small));
-      label.appendChild(input); label.appendChild(span);
-      return label;
-    }
-    function show(data) {
-      box.textContent = "";
-      if (!data.taken && !data.matches.length) return;
-      var set = el("fieldset");
-      set.className = "or-match";
-      set.appendChild(el("p", data.taken ? data.message : "Is one of these your organization?"));
-      data.matches.forEach(function (m) {
-        var small = m.reason + ". " + m.sites + " recorded site" + (m.sites === 1 ? "" : "s") + ".";
-        if (m.has_leader) small += " It has a leader: ask them for an invite link.";
-        set.appendChild(choice(m.id, (m.has_leader ? "" : "Yes, this is mine: ") + m.name, small, m.has_leader));
-      });
-      if (!data.taken) set.appendChild(choice("different", "No, this is a different organization", "", false));
-      box.appendChild(set);
-    }
-    function check() {
-      var value = name.value.trim();
-      if (value === last) return;
-      last = value;
-      box.textContent = "";
-      if (value.length < 3) return;
-      fetch("{{ url_for('registration.check_name') }}?name=" + encodeURIComponent(value))
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (data) { if (data && value === last) show(data); })
-        .catch(function () { /* the server checks again on sending */ });
-    }
-    name.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(check, 350); });
-    name.addEventListener("change", check);
-
-    var proof = document.getElementById("proof_type");
-    var other = document.getElementById("proof_other");
-    function toggle() {
-      var on = proof.value === "Other";
-      document.getElementById("proof-other-field").hidden = !on;
-      other.required = on;
-    }
-    proof.addEventListener("change", toggle);
-    toggle();
-  }());
-</script>
+<script src="{{ url_for('static', filename='js/org-name-check.js', v=asset_v) }}"></script>
 {% endblock %}

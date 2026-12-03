@@ -76,13 +76,12 @@
   <dl class="rs-fields">
     <div class="rs-field"><dt>Name</dt><dd>{{ reg.organization_name }}</dd></div>
     <div class="rs-field"><dt>Type</dt><dd>{{ reg.organization_type }}</dd></div>
-    <div class="rs-field"><dt>Applicant</dt><dd>{{ reg.applicant.username }}</dd></div>
-    <div class="rs-field"><dt>Contact name</dt><dd>{{ reg.contact_name }}</dd></div>
+    <div class="rs-field"><dt>Applicant</dt><dd>{{ reg.contact_name }} ({{ reg.applicant.username }})</dd></div>
     <div class="rs-field"><dt>Contact number</dt><dd>{{ reg.contact_number }}</dd></div>
     <div class="rs-field"><dt>Contact email</dt>
       {% if reg.contact_email %}<dd><a href="mailto:{{ reg.contact_email }}">{{ reg.contact_email }}</a></dd>
       {% else %}<dd class="is-empty">not stated</dd>{% endif %}</div>
-    <div class="rs-field is-wide"><dt>Proof of registration</dt><dd>{{ reg|proof_label }}</dd></div>
+    <div class="rs-field"><dt>Proof of registration</dt><dd>{{ reg|proof_label }}</dd></div>
     <div class="rs-field is-wide"><dt>Documents</dt>
       <dd class="rs-docs">
         {% for d in reg.documents %}

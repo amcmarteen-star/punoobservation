@@ -23,6 +23,8 @@ WHAT IS UNDER TEST
     8  documents: the applicant and the covering CENRO only; the static
        path is closed
     9  every step is in the audit log
+   10  signing up sends the application too: checked as a whole, hidden
+       from the CENRO until the email is verified, Word files downloaded
 
 RUN
 
@@ -42,9 +44,10 @@ import test_publish_boundary as base                    # noqa: E402
 from app import create_app                               # noqa: E402
 from app.extensions import db                            # noqa: E402
 from app.models import (                                 # noqa: E402
-    AuditLog, Notification, Organization, OrganizationRegistration as Reg,
+    AuditLog, Location, Notification, Organization, OrganizationRegistration as Reg,
     OrganizationRegistrationDocument as Doc, User,
 )
+from app.routes.auth import make_verify_token             # noqa: E402
 from app.services.org_registration import match_reason  # noqa: E402
 
 RESULTS = []
@@ -86,7 +89,7 @@ def form(name, files=(('proof.pdf', b'%PDF-1.4\n%test\n'),), **changes):
     data = {'organization_name': name, 'organization_type': 'Association',
             'municipality': 'Villasis', 'contact_name': 'Syn Contact',
             'contact_number': '0917 123 4567', 'contact_email': '',
-            'proof_type': 'SEC', 'proof_other': '', 'claim': ''}
+            'proof_other': 'SEC registration', 'claim': ''}
     data.update(changes)
     data['proof'] = [(io.BytesIO(body), fname) for fname, body in files]
     return data
@@ -138,9 +141,10 @@ def run(app):
     check('1 the form opens', ca.get('/org/register').status_code == 200)
     bad = [form('New Hope Group', municipality='Manila'),
            form('New Hope Group', contact_number='123'),
-           form('New Hope Group', proof_type='Other'),
+           form('New Hope Group', proof_other=''),
            form('New Hope Group', files=()),
            form('New Hope Group', files=(('x.exe', b'MZ'),)),
+           form('New Hope Group', files=(('x.pdf', b'MZ not a pdf'),)),
            form('   ')]
     for data in bad:
         send(ca, data)
@@ -154,13 +158,13 @@ def run(app):
           and 'Choose your files again' in page)
 
     before = Organization.query.count()
-    send(ca, form('New Hope Group', proof_type='Other',
-                  proof_other='Barangay certificate', cenro='Dagupan'))
+    send(ca, form('New Hope Group', proof_other='Barangay certificate',
+                  cenro='Dagupan'))
     ra = latest(a)
     rid = ra.registration_id
     check('1 saved as Pending, CENRO from the municipality',
           ra.status == 'Pending' and ra.cenro == 'Urdaneta City')
-    check('1 "Other" keeps its text', ra.proof_other == 'Barangay certificate')
+    check('1 the proof keeps its text', ra.proof_other == 'Barangay certificate')
     check('1 no organization and no membership yet',
           Organization.query.count() == before
           and user(a).organization_id is None)
@@ -171,7 +175,7 @@ def run(app):
     page = ca.get(f'/org/registrations/{rid}').get_data(as_text=True)
     check('1 the applicant sees the status and the proof',
           'Pending CENRO verification' in page
-          and 'Other: Barangay certificate' in page)
+          and 'Barangay certificate' in page)
     send(ca, form('Second Try Group'))
     check('1 one open application per person',
           Reg.query.filter_by(applicant_id=a).count() == 1)
@@ -308,7 +312,7 @@ def run(app):
     check('6 a returned application cannot be approved',
           latest(d).status == 'Returned')
     send(cd, form('Bagong Punla Society',
-                  files=(('more.png', b'\x89PNG'),), proof_type='CDA'),
+                  files=(('more.png', b'\x89PNG'),)),
          f'/org/registrations/{rd}/edit')
     again = latest(d)
     check('6 sent again: changed, Pending, old file kept',
@@ -335,6 +339,72 @@ def run(app):
     check('7 withdrawn', latest(d).status == 'Withdrawn')
     cd.post('/join/syn-rg-token/request')
     check('7 then joining works', user(d).organization_id == led)
+
+    # ---- 10
+    guest = app.test_client()
+    place = Location.query.first().location_id
+
+    def signup(name, org, **changes):
+        data = form(org, **changes)
+        data.update(username=name, email_address=f'{name}@synthetic.test',
+                    password='Synthetic-pass-1',
+                    confirmPassword='Synthetic-pass-1',
+                    location_id=str(place), purpose='organization')
+        return send(guest, data, '/register').get_data(as_text=True)
+
+    word = (('papers.docx', b'PK\x03\x04test'),)
+    page = signup('syn_new', 'Tanim Pag-asa Society', contact_number='123',
+                  files=())
+    db.session.rollback()
+    check('10 a bad application makes no account, and marks its fields',
+          User.query.filter_by(username='syn_new').first() is None
+          and 'id="contact_number-error"' in page and 'id="proof-error"' in page
+          and 'value="Tanim Pag-asa Society"' in page)
+    big = (('big.pdf', b'%PDF' + b'0' * (10 * 1024 * 1024)),)
+    for what, files in (('over 10 MB', big), ('a sixth file', word * 6)):
+        signup('syn_new', 'Tanim Pag-asa Society', files=files)
+        check(f'10 {what} is refused',
+              User.query.filter_by(username='syn_new').first() is None)
+    signup('syn_new', 'Synthetic Led Planters Association')
+    check('10 a name with a leader is refused',
+          User.query.filter_by(username='syn_new').first() is None)
+    check('10 a guest gets the live name check',
+          guest.get('/org/register/check?name=Synthetic+Led+Planters'
+                    '+Association').get_json()['taken'] is True)
+
+    signup('syn_new', 'Tanim Pag-asa Society', files=word)
+    base.fresh()
+    new = User.query.filter_by(username='syn_new').first()
+    uid, reg = new.user_id, latest(new.user_id)
+    new = user(uid)
+    check('10 the account and its Pending application are saved together',
+          reg.status == 'Pending' and reg.cenro == 'Urdaneta City'
+          and new.full_name == reg.contact_name == 'Syn Contact'
+          and new.contact_number == '09171234567'
+          and reg.contact_email == 'syn_new@synthetic.test'
+          and new.organization_id is None and not new.email_verified)
+    in_list = lambda: 'Tanim Pag-asa Society' in admin.get(      # noqa: E731
+        '/org/organizations').get_data(as_text=True)
+    check('10 the CENRO does not see it before the email is verified',
+          not in_list() and not told(cenro, 'Tanim Pag-asa'))
+    with app.test_request_context():
+        token = make_verify_token(user(uid))
+    guest.get(f'/verify-email/{token}')
+    guest.get(f'/verify-email/{token}')
+    check('10 verified: in the list, and the CENRO is told once',
+          in_list() and len(told(cenro, 'Tanim Pag-asa')) == 1)
+    rid = latest(uid).registration_id
+    page = admin.get(f'/org/registrations/{rid}').get_data(as_text=True)
+    check('10 the review page shows one name for applicant and contact',
+          'Syn Contact (syn_new)' in page and 'Contact name' not in page)
+    doc = Doc.query.filter_by(registration_id=rid).first()
+    r = admin.get(f'/org/registrations/documents/{doc.document_id}')
+    check('10 a Word file is downloaded, not shown',
+          r.status_code == 200 and 'wordprocessingml' in r.mimetype
+          and r.headers['Content-Disposition'].startswith('attachment'))
+    r.close()
+    decide(admin, rid, 'approve')
+    check('10 approved: the applicant leads it', user(uid).org_role == 'leader')
 
     # ---- 9
     actions = {x.action for x in AuditLog.query.filter_by(
