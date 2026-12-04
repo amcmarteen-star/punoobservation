@@ -7451,7 +7451,10 @@ table.um-stack #ss-rest[hidden] { display: none; }
 
 /* A stacking table with few columns fills its card on wide screens. */
 @media (min-width: 600px) {
-    .um-table.um-stack.sites-table { width: 100%; }
+    .um-table.um-stack.sites-table,
+    .um-table.um-stack.um-scroll-table { width: 100%; }
+    /* no empty strip beside a list too short to scroll */
+    .um-scroll-wrap:has(> .um-stack.um-scroll-table) { scrollbar-gutter: auto; }
 }
 
 /* Two or three small buttons in a row's last cell. */
