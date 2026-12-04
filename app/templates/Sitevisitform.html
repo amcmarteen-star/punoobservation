@@ -11,12 +11,14 @@
   fieldset.um-field { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   fieldset.um-field legend { margin-bottom: 0.45rem; padding: 0; font-size: 0.875rem; font-weight: 600; color: var(--text-strong); }
   .sv-choice { display: grid; gap: 0.5rem; }
-  .sv-option { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.7rem 0.85rem;
+  /* .um-field styles every label and input inside it, which put the radio
+     on a line of its own above its text */
+  .um-field .sv-option { display: flex; align-items: flex-start; gap: 0.65rem; margin: 0; padding: 0.7rem 0.85rem; font-weight: 400;
                border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-  .sv-option:has(input:checked) { border-color: var(--ok-line); background: var(--ok-bg); }
-  .sv-option input { margin-top: 0.2rem; accent-color: var(--brand-solid); width: 1.05rem; height: 1.05rem; flex: none; }
+  .um-field .sv-option:has(input:checked) { border-color: var(--ok-line); background: var(--ok-bg); }
+  .um-field .sv-option input { margin: 0.15rem 0 0; padding: 0; accent-color: var(--brand-solid); width: 1.05rem; height: 1.05rem; flex: none; }
   .sv-option strong { display: block; color: var(--text-heading); }
-  .sv-option small { color: var(--text-2); line-height: 1.45; }
+  .sv-option small { font-size: 0.8125rem; color: var(--text-2); line-height: 1.45; }
   .sv-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
               padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
   .sv-check:last-child { border-bottom: none; }

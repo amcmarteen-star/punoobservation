@@ -51,7 +51,10 @@
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
     gap: 1.25rem; align-items: start;
   }
-  .rd-main, .rd-side { display: grid; gap: 1.25rem; min-width: 0; }
+  .rd-main, .rd-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; }
+  .rd-main > .rs-card { margin-bottom: 0; }
+  .rd-timeline h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; color: var(--text-heading); }
+  .rd-timeline .req-stepper { margin: 0; }
   .rd-side { position: sticky; top: 1rem; }
 
   .rd-card {
@@ -188,7 +191,7 @@
   .rd-foot { margin: 0.75rem 0 0; font-size: 0.75rem; color: var(--text-2); text-align: center; }
 
   @media (max-width: 1100px) {
-    .rd-grid { grid-template-columns: 1fr; }
+    .rd-grid { grid-template-columns: minmax(0, 1fr); }
     .rd-side { position: static; }
   }
   @media (max-width: 640px) {
@@ -239,10 +242,13 @@
   </div>
 </header>
 
-{% include 'partials/_request_stepper.html' %}
-
 <div class="rd-grid">
   <div class="rd-main">
+
+    <section class="rd-card rd-timeline" aria-labelledby="rd-timeline-title">
+      <h3 id="rd-timeline-title">Where it is now</h3>
+      {% include 'partials/_request_stepper.html' %}
+    </section>
 
     {# Everything submitted: the same block the requester and the
        organization's leaders see. #}
@@ -307,8 +313,8 @@
           <span class="rd-status {{ st_class }}">{{ req.status|request_label }}</span>
         </div>
         <p>
-          {% if req.reviewer %}Set by <strong>{{ req.reviewer.username }}</strong>{% endif %}
-          {% if req.date_reviewed %} on {{ req.date_reviewed|datetime_ph }}{% endif %}.
+          {% if req.reviewer or req.date_reviewed %}Set{% if req.reviewer %} by <strong>{{ req.reviewer.username }}</strong>{% endif %}
+          {%- if req.date_reviewed %} on {{ req.date_reviewed|datetime_ph }}{% endif %}.{% endif %}
           Setting a new status will replace this.
         </p>
         {% if req.review_note %}<blockquote>{{ req.review_note }}</blockquote>{% endif %}

@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
 {% endblock %}
 {% block content %}
+{% from 'partials/_dash_icon.html' import icon %}
 
 <div class="page-header page-header-row">
   <div>
@@ -20,38 +21,42 @@
 {% include 'partials/_dash_tiles.html' %}
 
 <div class="um-panel" id="dash-todo" tabindex="-1">
-  <div class="um-panel-head"><h3>To do</h3></div>
-  <div style="padding: 1.25rem;">
+  <div class="um-panel-head">{{ icon('request') }}<h3>To do</h3></div>
+  <div>
     {% if d.todo %}
-    <table class="um-table um-stack">
+    <div class="dash-table-wrap">
+    <table class="um-table um-stack dash-table dash-todo">
       <thead>
-        <tr><th>Site</th><th>Visit</th><th>Target date</th><th>Status</th><th></th></tr>
+        <tr><th>Site</th><th>Visit</th><th>Target date</th><th>Status</th><th aria-label="Action"></th></tr>
       </thead>
       <tbody>
         {% for t in d.todo %}
-        <tr style="{{ 'background: rgba(185,28,28,0.08);' if t.overdue else '' }}">
+        <tr{% if t.overdue %} class="is-overdue"{% endif %}>
           <td data-label="Site">{{ t.site_name }}</td>
           <td data-label="Visit">{{ t.visit_type }}</td>
           <td data-label="Target date">{{ t.target_date.strftime('%d %b %Y') if t.target_date else 'No target date' }}</td>
-          <td data-label="Status">{{ 'Overdue' if t.overdue else 'Open' }}</td>
+          <td data-label="Status"><span class="um-status {{ 'st-rejected' if t.overdue else 'st-pending' }}">{{ 'Overdue' if t.overdue else 'Open' }}</span></td>
           <td data-label=""><a class="um-btn-ghost" href="{{ url_for('visits.site_visits', site_id=t.site.site_id) }}" aria-label="Open {{ t.site_name }}">Open</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% else %}
-      <p>Nothing to do right now.</p>
+      <p class="dash-empty">{{ icon('check') }}<span>Nothing to do right now.</span></p>
     {% endif %}
   </div>
 </div>
 
+<div class="dash-grid">
 <div class="um-panel" id="dash-awaiting" tabindex="-1">
-  <div class="um-panel-head"><h3>Awaiting approval</h3></div>
-  <div style="padding: 1.25rem;">
+  <div class="um-panel-head">{{ icon('clock') }}<h3>Awaiting approval</h3></div>
+  <div>
     {% if d.pending_visits %}
-    <table class="um-table um-stack">
+    <div class="dash-table-wrap">
+    <table class="um-table um-stack dash-table">
       <thead>
-        <tr><th>Site</th><th>Visit</th><th>Date recorded</th><th></th></tr>
+        <tr><th>Site</th><th>Visit</th><th>Date recorded</th><th aria-label="Action"></th></tr>
       </thead>
       <tbody>
         {% for v in d.pending_visits %}
@@ -64,19 +69,21 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% else %}
-      <p>No visits are waiting for your CENRO.</p>
+      <p class="dash-empty">{{ icon('check') }}<span>No visits are waiting for your CENRO.</span></p>
     {% endif %}
   </div>
 </div>
 
 <div class="um-panel" id="dash-week" tabindex="-1">
-  <div class="um-panel-head"><h3>Visits this week</h3></div>
-  <div style="padding: 1.25rem;">
+  <div class="um-panel-head">{{ icon('calendar') }}<h3>Visits this week</h3></div>
+  <div>
     {% if d.week_visits %}
-    <table class="um-table um-stack">
+    <div class="dash-table-wrap">
+    <table class="um-table um-stack dash-table">
       <thead>
-        <tr><th>Site</th><th>Visit</th><th>Visit date</th><th></th></tr>
+        <tr><th>Site</th><th>Visit</th><th>Visit date</th><th aria-label="Action"></th></tr>
       </thead>
       <tbody>
         {% for v in d.week_visits %}
@@ -89,19 +96,22 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% else %}
-      <p>No visits recorded since Monday.</p>
+      <p class="dash-empty">{{ icon('calendar') }}<span>No visits recorded since Monday.</span></p>
     {% endif %}
   </div>
 </div>
 
+</div>
+
 <div class="um-panel">
-  <div class="um-panel-head"><h3>Your assigned sites</h3></div>
-  <div style="padding: 1.25rem;">
+  <div class="um-panel-head">{{ icon('map') }}<h3>Your assigned sites</h3></div>
+  <div>
     {% if d.points %}
-      <div id="dash-map" style="height: 280px; border-radius: 0.5rem;"></div>
+      <div id="dash-map"></div>
     {% else %}
-      <p>No assigned sites have a map position yet.</p>
+      <p class="dash-empty">{{ icon('pin') }}<span>No assigned sites have a map position yet.</span></p>
     {% endif %}
   </div>
 </div>

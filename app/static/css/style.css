@@ -117,7 +117,7 @@
     --text-2: rgba(255, 255, 255, 0.6);
     --text-3: rgba(255, 255, 255, 0.38);
 
-    --brand-solid: #1f8a4c;
+    --brand-solid: #1d8348;
     --brand-text: #74d69b;
     --brand-deep: #17402a;
     --brand-deep-text: #9fe0ba;
@@ -741,7 +741,7 @@ a.role-pill:focus-visible {
 .nav-link.active,
 .nav-link.active:hover {
     background-color: rgba(255, 255, 255, 0.06);
-    color: var(--brand-text);
+    color: #74d69b;   /* the sidebar is dark in both themes */
     font-weight: 600;
 }
 
@@ -1340,8 +1340,8 @@ button.sign-out {
 .notif-mark-all {
     background: none;
     border: none;
-    padding: 0;
-    font-size: 0.75rem;
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--brand-text);
     cursor: pointer;
@@ -4370,6 +4370,7 @@ table[data-freeze="2"].is-scrolled-x th:nth-child(2) {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
+    min-height: 1.9rem;
     padding: 0.35rem 0.75rem;
     border: none;
     border-radius: 7px;
@@ -4441,7 +4442,7 @@ table[data-freeze="2"].is-scrolled-x th:nth-child(2) {
 .um-fact-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.4rem;
+    gap: 1rem 2.5rem;
 }
 
 .um-fact .lbl {
@@ -6821,3 +6822,651 @@ tr.date-head > th {
 
 .req-org-empty { margin: 0; padding: 1.25rem; color: var(--text-2); }
 .req-withdraw { color: var(--danger-strong); }
+
+/* ============================================================
+   ROLE DASHBOARDS
+   Leader, member, field officer, CENRO and provincial. Shared here so the
+   four pages cannot drift apart. Only theme tokens: a fixed rgba(0,0,0,..)
+   tint is invisible on the dark ground.
+   ============================================================ */
+:root {
+    --chart-main: #4f7a5c;
+    --chart-alert: #c2410c;     /* text in the charts' orange */
+}
+
+:root[data-theme="dark"] {
+    --chart-main: #6fa483;
+    --chart-alert: #fb9a5f;
+}
+
+/* A plain link in the page body had the browser's own blue or violet. Zero
+   specificity: any rule that styles a link still wins. */
+:where(.app-body .main-area a:not([class])) {
+    color: var(--brand-text);
+    text-underline-offset: 0.2em;
+}
+
+.dash-story,
+.cd-story {
+    max-width: 75ch;
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: var(--text-strong);
+}
+
+/* ---- KPI tiles ---- */
+.dash-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.dash-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--surface-1);
+    box-shadow: var(--sh-sm);
+    color: var(--text-body);
+    text-decoration: none;
+    transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+}
+
+a.dash-tile:hover {
+    border-color: var(--line-strong);
+    background-color: var(--surface-2);
+}
+
+.dash-tile-label {
+    padding-right: 3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+.dash-tile-value {
+    padding-right: 3rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-heading);
+}
+
+.dash-tile-sub { font-size: 0.8125rem; color: var(--text-2); }
+
+.dash-tile-go {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--brand-text);
+}
+
+.dash-tile-icon,
+.dash-row-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 10px;
+    background-color: var(--ok-bg);
+    color: var(--brand-text);
+}
+
+.dash-tile-icon { position: absolute; top: 1.1rem; right: 1.1rem; }
+
+/* The photo fades in from the right, under the text, so the figure keeps
+   the card's plain ground in both themes. */
+.dash-tile { isolation: isolate; }
+.dash-tile:has(.dash-tile-photo) .dash-tile-sub { max-width: 60%; }
+
+.dash-tile-photo {
+    position: absolute;
+    inset: 0 0 0 38%;
+    z-index: -1;
+    border-radius: 0 11px 11px 0;
+    background-position: center;
+    background-size: cover;
+    opacity: 0.75;
+    -webkit-mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.2) 35%, #000 85%);
+    mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.2) 35%, #000 85%);
+    transition: opacity 160ms var(--ease);
+    pointer-events: none;
+}
+
+:root[data-theme="dark"] .dash-tile-photo { opacity: 0.55; }
+a.dash-tile:hover .dash-tile-photo { opacity: 0.9; }
+:root[data-theme="dark"] a.dash-tile:hover .dash-tile-photo { opacity: 0.7; }
+
+/* a solid chip: the tint alone is see-through over a photo */
+.dash-tile .dash-tile-icon {
+    background-color: var(--surface-1);
+    background-image: linear-gradient(var(--ok-bg), var(--ok-bg));
+}
+
+.dash-tile.is-below .dash-tile-icon { background-image: linear-gradient(var(--danger-bg), var(--danger-bg)); }
+.dash-tile-icon svg,
+.dash-row-icon svg { width: 1.2rem; height: 1.2rem; }
+
+.dash-tile.is-below .dash-tile-value { color: var(--danger-strong); }
+.dash-tile.is-below .dash-tile-icon { color: var(--danger-strong); }
+.dash-tile.is-ok .dash-tile-value { color: var(--ok-text); }
+
+/* a section a tile just jumped to */
+.dash-flash { animation: dash-flash 1.6s ease-out; }
+
+@keyframes dash-flash {
+    0%, 40% { box-shadow: 0 0 0 3px var(--ok-solid); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+}
+
+/* the app-wide rule cuts animations to nothing; a still ring stays instead */
+@media (prefers-reduced-motion: reduce) {
+    .dash-flash { animation: none; box-shadow: 0 0 0 3px var(--ok-solid); }
+}
+
+/* ---- panels side by side ---- */
+.dash-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.dash-grid > .um-panel { margin: 0; min-width: 0; }
+.dash-grid > .dash-wide { grid-column: 1 / -1; }
+
+.dash-panel-count {
+    margin-left: auto;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background-color: var(--surface-3);
+    color: var(--text-strong);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.dash-panel-count.is-work { background-color: var(--warn-bg); color: var(--warn-strong); }
+
+.dash-note { margin: 0.75rem 0 0; font-size: 0.8125rem; line-height: 1.55; color: var(--text-2); }
+.dash-foot { margin: 0.9rem 0 0; font-size: 0.875rem; font-weight: 600; }
+
+.dash-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-2);
+}
+
+.dash-empty svg { flex: none; width: 1.25rem; height: 1.25rem; }
+
+/* beside a taller card, the message sits in the middle, not over a void */
+.dash-grid > .um-panel:not(.dash-wide):has(> .dash-empty) { display: flex; flex-direction: column; }
+.dash-grid > .um-panel:not(.dash-wide) > .dash-empty { margin: auto; }
+
+.dash-figure { margin: 0; color: var(--text-2); }
+.dash-figure strong { display: block; font-size: 1.75rem; line-height: 1.2; color: var(--text-heading); }
+.dash-chart { position: relative; height: 260px; }
+#dash-map { height: 320px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* ---- rows: what needs an action, suggested species ---- */
+.dash-rows { list-style: none; margin: 0; padding: 0; }
+
+.dash-row {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--line);
+}
+
+.dash-row:first-child { padding-top: 0; border-top: 0; }
+.dash-row:last-child { padding-bottom: 0; }
+.dash-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-strong); }
+.dash-row-text p { margin: 0; }
+.dash-row-sub { display: block; font-size: 0.8125rem; color: var(--text-2); }
+.dash-row-icon.is-work { background-color: var(--warn-bg); color: var(--warn-strong); }
+.dash-row .um-btn-ghost { flex: none; }
+
+.dash-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background-color: var(--ok-bg);
+    color: var(--brand-text);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+/* ---- survival against the target ---- */
+.dash-gauge-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+
+.dash-gauge-value {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--text-heading);
+}
+
+.dash-gauge { position: relative; margin: 0.9rem 0 2.2rem; }
+.dash-gauge-track { height: 0.75rem; border-radius: 999px; background-color: var(--surface-3); overflow: hidden; }
+.dash-gauge-fill { height: 100%; border-radius: 999px; background-color: var(--ok-solid); }
+.dash-gauge-fill.is-below { background-color: var(--danger-solid); }
+
+.dash-gauge-mark {
+    position: absolute;
+    top: -0.3rem;
+    height: 1.35rem;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background-color: var(--text-heading);
+}
+
+.dash-gauge-mark span {
+    position: absolute;
+    top: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text-2);
+}
+
+/* ---- tables inside a panel ---- */
+.dash-table td { white-space: normal; overflow-wrap: break-word; }
+.dash-table td:first-child { font-weight: 600; color: var(--text-heading); }
+.dash-table tr.is-overdue,
+table.um-stack.dash-table tr.is-overdue { background-color: var(--danger-bg); }
+
+@media (min-width: 600px) {
+    .dash-table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+    .dash-table td[data-label=""] { text-align: right; }
+    .dash-todo th:first-child { width: 36%; }
+}
+
+/* ---- survival by site ---- */
+.ss-wrap { margin-top: 1rem; max-height: 30rem; overflow: auto; }
+.ss-code { display: block; margin-top: 0.1rem; font-size: 0.75rem; font-weight: 400; color: var(--text-2); }
+.ss-none { color: var(--text-2); }
+.ss-rate { font-weight: 700; color: var(--text-heading); }
+
+.ss-flag {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background-color: var(--danger-bg);
+    color: var(--danger-strong);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ss-meter {
+    display: block;
+    max-width: 9rem;
+    height: 0.3rem;
+    margin-top: 0.4rem;
+    border-radius: 999px;
+    background-color: var(--surface-3);
+    overflow: hidden;
+}
+
+.ss-meter i { display: block; height: 100%; border-radius: inherit; background-color: var(--ok-solid); }
+.ss-meter.is-below i { background-color: var(--danger-solid); }
+
+@media (min-width: 600px) {
+    .ss-wrap { border: 1px solid var(--line); border-radius: 10px; }
+    /* .um-table:has(5 columns) sets its own minimum on tablets */
+    .ss-wrap #site-survival { min-width: 54rem !important; }
+    /* the column names stay while the list scrolls */
+    #site-survival th { position: sticky; top: 0; z-index: 1; white-space: normal; box-shadow: inset 0 -1px 0 var(--line); }
+    #site-survival th:nth-child(1) { width: 27%; }
+    #site-survival th:nth-child(2) { width: 18%; }
+    #site-survival th:nth-child(3) { width: 14%; }
+    #site-survival th:nth-child(4) { width: 18%; }
+    #site-survival th:nth-child(6) { width: 10%; }
+    #site-survival :is(th, td):is(:nth-child(3), :nth-child(6)) { text-align: right; }
+}
+
+/* in a stacked phone card the rate and its flag are enough */
+@media (max-width: 599.98px) {
+    .ss-meter { display: none; }
+}
+
+/* ---- map key: the swatches sit on the map's own light ground, so the
+   dark rings read in both themes ---- */
+.dash-map-key { flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--text-2); }
+.dash-map-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.dash-map-key svg { box-sizing: content-box; flex: none; padding: 2px; border-radius: 5px; background-color: #eef4f0; }
+
+/* ---- invite link ---- */
+.dash-invite { display: flex; gap: 0.6rem; }
+
+.dash-invite input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background-color: var(--surface-2);
+    color: var(--text-strong);
+    font-family: inherit;
+    font-size: 0.875rem;
+}
+
+/* ---- CENRO and provincial ---- */
+.cd-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.cd-action {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--surface-1);
+    color: var(--text-body);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+}
+
+.cd-action:hover { border-color: var(--line-strong); background-color: var(--surface-2); }
+.cd-action strong { margin-right: 0.2rem; font-size: 1.25rem; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.cd-action .dash-row-icon { background-color: var(--surface-3); color: var(--text-2); }
+.cd-action.has-work strong { color: var(--warn-strong); }
+.cd-action.has-work .dash-row-icon { background-color: var(--warn-bg); color: var(--warn-strong); }
+.cd-action-go { flex: none; width: 1rem; height: 1rem; margin-left: auto; color: var(--text-2); }
+.cd-action-go svg { display: block; width: 100%; height: 100%; }
+
+.cd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+
+.cd-chart,
+.cd-table-card {
+    min-width: 0;
+    padding: 1.25rem 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--surface-1);
+}
+
+.cd-chart.cd-wide,
+.cd-table-card { grid-column: 1 / -1; }
+
+.cd-chart h3,
+.cd-table-card h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; line-height: 1.4; color: var(--text-heading); }
+
+.cd-empty { margin: 0; font-size: 0.875rem; line-height: 1.55; color: var(--text-2); }
+.cd-box { position: relative; height: 260px; }
+.cd-box + .cd-empty { margin-top: 0.75rem; }
+
+.cd-gauge-card { display: flex; flex-direction: column; }
+.cd-gauge-body { margin: auto 0; }
+.cd-gauge-box { height: 200px; }
+
+.cd-gauge-label {
+    margin-top: -3.9rem;
+    text-align: center;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-heading);
+}
+
+.cd-gauge-sub { text-align: center; font-size: 0.875rem; color: var(--text-2); }
+
+.cd-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--text-2); }
+
+.cd-key span::before {
+    content: "";
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.4rem;
+    border-radius: 3px;
+    vertical-align: -0.1rem;
+    background: var(--swatch);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.cd-toggle {
+    display: inline-flex;
+    gap: 0.2rem;
+    margin-bottom: 0.9rem;
+    padding: 0.2rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: var(--surface-2);
+}
+
+.cd-toggle button {
+    min-height: 2.25rem;
+    padding: 0.3rem 0.9rem;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--text-body);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cd-toggle button:hover { color: var(--text-heading); }
+.cd-toggle button[aria-pressed="true"] { background-color: var(--brand-deep); color: #ffffff; }
+#cd-map { height: 360px; border: 1px solid var(--line); border-radius: 10px; }
+
+.cd-table-wrap { max-height: 30rem; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.cd-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+
+.cd-table th,
+.cd-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+
+.cd-table tbody tr:last-child td { border-bottom: 0; }
+.cd-table tbody tr:hover { background-color: var(--surface-2); }
+
+.cd-table th {
+    position: sticky;
+    top: 0;
+    background-color: var(--surface-2);
+    box-shadow: inset 0 -1px 0 var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-2);
+}
+
+.cd-table td a { font-weight: 600; text-decoration: none; }
+.cd-table td a:hover { text-decoration: underline; }
+.cd-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-table .is-far { color: var(--chart-alert); font-weight: 700; }
+.cd-far { display: block; font-size: 0.75rem; font-weight: 600; }
+
+@media (max-width: 900px) {
+    .dash-grid,
+    .cd-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 599.98px) {
+    .cd-actions { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+    .dash-tiles { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+    .cd-chart,
+    .cd-table-card { padding: 1rem; }
+    .dash-row { flex-wrap: wrap; }
+    .dash-row-text { flex-basis: calc(100% - 3.5rem); }
+    .dash-row .um-btn-ghost { margin-left: 3.3rem; min-height: 2.75rem; }
+    .dash-invite { flex-direction: column; }
+    .dash-invite .um-btn-add { justify-content: center; min-height: 2.75rem; }
+    .cd-table th,
+    .cd-table td { padding: 0.6rem 0.7rem; }
+}
+
+/* ---- leader: the message, then the evidence ---- */
+.dash-top { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
+.dash-top > .um-panel { margin: 0; min-width: 0; }
+.dash-message { min-width: 0; }
+
+.dash-message h3 {
+    max-width: 26ch;
+    margin: 0 0 0.6rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: var(--text-heading);
+}
+
+.dash-message-detail { max-width: 65ch; margin: 0 0 0.6rem; font-size: 1rem; line-height: 1.6; color: var(--text-strong); }
+.dash-message .dash-story { max-width: 65ch; margin: 0; font-size: 0.875rem; color: var(--text-2); }
+
+.dash-section { margin: 2rem 0 0.9rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text-heading); }
+
+.dash-compare { display: grid; gap: 1.5rem 2.5rem; }
+.dash-compare > div { min-width: 0; }
+.dash-compare-title { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+
+.dash-split { display: flex; gap: 3px; height: 0.75rem; margin: 0.75rem 0 1rem; }
+.dash-split span { flex-basis: 0; min-width: 0.5rem; border-radius: 4px; }
+.dash-split .is-below, .dash-split-key .is-below::before { background-color: var(--danger-solid); }
+.dash-split .is-meets, .dash-split-key .is-meets::before { background-color: var(--ok-solid); }
+.dash-split .is-missing, .dash-split-key .is-missing::before { background-color: var(--text-3); }
+
+.dash-split-key { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--text-body); }
+.dash-split-key li { display: flex; align-items: center; gap: 0.5rem; }
+.dash-split-key li::before { content: ""; flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; }
+.dash-split-key strong { min-width: 1.5rem; font-variant-numeric: tabular-nums; color: var(--text-heading); }
+
+.ss-more { margin-top: 0.75rem; }
+/* the phone cards set display: block on every tbody */
+table.um-stack #ss-rest[hidden] { display: none; }
+
+/* the chart grows to the height of the map card beside it */
+#dash-years { display: flex; flex-direction: column; }
+#dash-years .dash-chart { flex: 1 1 auto; height: auto; min-height: 260px; }
+
+@media (min-width: 901px) {
+    .dash-top { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+    .dash-message { order: -1; }
+    .dash-compare { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+
+@media (max-width: 599.98px) {
+    .dash-message h3 { font-size: 1.4rem; }
+    .ss-more { width: 100%; justify-content: center; min-height: 2.75rem; }
+}
+
+/* ============================================================
+   PAGE FIXES FROM THE ROLE-BY-ROLE CHECK
+   ============================================================ */
+/* Search boxes cut their own placeholder ("Search requester, location, or
+   des"). Wide enough for it where there is room. */
+@media (min-width: 861px) {
+    .um-search-wrap { min-width: 25rem; }
+}
+
+/* Phones: a row a script has hidden stays hidden when rows become cards,
+   and the page header keeps its distance from what follows. */
+@media (max-width: 599.98px) {
+    table.um-stack tr[hidden] { display: none; }
+
+    /* The rows are the cards now, so the card around them goes. */
+    .um-table-card:not(details):has(table.um-stack) {
+        border: 0;
+        background: none;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .um-scroll-wrap:has(> table.um-stack) {
+        max-height: none;
+        overflow: visible;
+        scrollbar-gutter: auto;
+    }
+
+    /* No pinned columns to draw an edge for. */
+    table.um-stack[data-freeze] :is(td, th) {
+        position: static;
+        box-shadow: none;
+        border-right: 0;
+    }
+
+    table.um-stack[data-freeze] :is(td, th)::after { content: none; }
+
+    /* A cell of two lines (a name and what is under it) stays two lines on
+       the right instead of spreading over the row. */
+    table.um-stack-lines td:not(:first-child):not([data-label=""]) {
+        display: flow-root;
+    }
+
+    table.um-stack-lines td:not(:first-child):not([data-label=""])::before {
+        float: left;
+        margin-right: 1rem;
+    }
+
+    table.um-stack-lines.um-scroll-table td.col-opt:not(:first-child) { display: none; }
+
+    /* the first cell holds only a number: say of what */
+    table.um-stack td.stack-id::before {
+        content: attr(data-label) " #";
+        display: inline;
+        max-width: none;
+        color: inherit;
+        font-size: inherit;
+    }
+
+    table.um-stack td.stack-id { font-family: inherit; font-size: 0.95rem; }
+}
+
+@media (max-width: 860px) {
+    .um-header { margin-bottom: 1rem; }
+}
+
+/* A stacking table with few columns fills its card on wide screens. */
+@media (min-width: 600px) {
+    .um-table.um-stack.sites-table { width: 100%; }
+}
+
+/* Two or three small buttons in a row's last cell. */
+.um-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.um-row-actions form { margin: 0; }
+@media (max-width: 599.98px) {
+    .um-row-actions { justify-content: flex-end; }
+    .um-row-actions > a,
+    .um-row-actions > button { min-height: 2.75rem; }
+}
+
+/* "Back" links were 13px tall. */
+.rd-back,
+.rm-back,
+.um-back-link,
+.om-back { padding-block: 0.4rem; }
+
+.alert-close { min-width: 1.9rem; min-height: 1.9rem; }

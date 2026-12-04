@@ -17,6 +17,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
+    min-height: 1.9rem;
     padding: 0.35rem 0.7rem;
     border: 1px solid var(--danger-line);
     border-radius: 7px;
@@ -28,6 +29,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
     white-space: nowrap;
     cursor: pointer;
   }
+
+  .req-details-btn { min-height: 1.9rem; padding: 0.35rem 0.8rem; font-size: 0.75rem; }
 
   .req-cancel-btn:hover {
     background-color: var(--danger-bg);
@@ -408,9 +411,9 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
           <td data-label="Location">{{ (r.location.barangay ~ ', ' ~ r.location.municipality) if r.location else '—' }}</td>
           <td data-label="Type">{{ r.request_type }}</td>
           <td data-label="Sent by">{{ r.requester.username if r.requester else 'unknown' }}</td>
-          <td data-label="Status"><span class="um-status">{{ r.status|request_label }}</span></td>
+          <td data-label="Status"><span class="status-pill status-{{ r.status|lower|replace(' ', '-') }}">{{ r.status|request_label }}</span></td>
           <td data-label="Submitted">{{ r.date_submitted|time_ph }}</td>
-          <td data-label="">
+          <td data-label=""><div class="um-row-actions">
             {% if is_org_leader and r.status == 'Pending Org Approval' %}
             <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'org-requests'}) }}">Review</a>
             {% else %}
@@ -423,7 +426,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               <button type="submit" class="um-btn-ghost req-withdraw">Withdraw</button>
             </form>
             {% endif %}
-          </td>
+          </div></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -439,7 +442,7 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
 <div class="um-table-card">
   {% if my_requests %}
   <div class="sites-scroll-wrap table-freeze-wrap">
-    <table class="um-table sites-table" data-freeze="2">
+    <table class="um-table um-stack um-stack-lines sites-table" data-freeze="2">
       <thead>
         <tr>
           <th>#</th>
@@ -461,8 +464,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
         {% for r in my_requests %}
         {{ date_head(dh, r.date_submitted, 10) }}
         <tr>
-          <td class="num-cell">{{ r.request_id }}</td>
-          <td>
+          <td data-label="Request" class="num-cell stack-id">{{ r.request_id }}</td>
+          <td data-label="Location">
             {% if r.location %}
             <div class="fw-semibold">{{ r.location.barangay }}</div>
             <div class="text-secondary small">
@@ -470,14 +473,14 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             </div>
             {% else %} &mdash; {% endif %}
           </td>
-          <td>{{ r.request_type }}</td>
-          <td class="num-cell">
+          <td data-label="Type">{{ r.request_type }}</td>
+          <td data-label="Area (ha)" class="num-cell">
             {{ r.proposed_area_ha or '—' }}
             {% if r.estimated_seedlings %}
             <span class="req-seedlings">≈ {{ "{:,}".format(r.estimated_seedlings) }} seedlings</span>
             {% endif %}
           </td>
-          <td>
+          <td data-label="Status">
             <span
               class="status-pill status-{{ r.status|lower|replace(' ', '-') }}"
             >
@@ -490,15 +493,15 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             <div class="review-note">{{ r.review_note }}</div>
             {% endif %}
           </td>
-          <td>{{ r.date_submitted|time_ph }}</td>
-          <td>
+          <td data-label="Submitted">{{ r.date_submitted|time_ph }}</td>
+          <td data-label="Reviewed">
             {% if r.date_reviewed %} {{ r.date_reviewed|datetime_ph }}
             {% else %}
             <span class="text-secondary">pending</span>
             {% endif %}
           </td>
-          <td>{{ r.description or '—' }}</td>
-          <td>
+          <td data-label="Description">{{ r.description or '—' }}</td>
+          <td data-label="Documents">
             {% if r.attachments %} {% for a in r.attachments %}
             <a
               href="{{ url_for('dashboard.request_document', attachment_id=a.attachment_id) }}"
@@ -511,8 +514,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
             <span class="text-secondary small">none</span>
             {% endif %}
           </td>
-          <td>
-            <a href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}" class="small">Details</a>
+          <td data-label=""><div class="um-row-actions">
+            <a href="{{ url_for('dashboard.request_detail', request_id=r.request_id) }}" class="um-btn-ghost req-details-btn">Details</a>
             {% if r.status == 'Returned' and not r.created_site %}
             <form method="POST" enctype="multipart/form-data" class="req-resubmit"
                   action="{{ url_for('dashboard.resubmit_request', request_id=r.request_id) }}">
@@ -531,11 +534,8 @@ endblock %} {% set active_page = 'requests' %} {% block extra_head %}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               Cancel
             </button>
-            {% else %}
-            <span class="text-secondary small"
-                  title="Reviewed requests can no longer be cancelled.">&mdash;</span>
             {% endif %}
-          </td>
+          </div></td>
         </tr>
         {% endfor %}
       </tbody>

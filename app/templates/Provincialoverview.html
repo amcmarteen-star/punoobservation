@@ -15,14 +15,18 @@
 <style>
   /* ---------- headline cards ---------- */
   .po-cards {
-    display: grid;
-    /* Wider than before, because each card now carries an icon. */
-    grid-template-columns: repeat(auto-fit, minmax(13.125rem, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
     margin-bottom: 1.25rem;
   }
 
   .po-card {
+    /* a box of its own size: stretched over a wide screen, the figure and
+       its icon ended up far apart */
+    flex: 1 1 13.125rem;
+    max-width: 17rem;
+    box-sizing: border-box;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -71,18 +75,6 @@
   }
 
   /* On the filled green card the icon sits on the fill itself. */
-  .po-card.accent .po-icon {
-    background: rgba(255, 255, 255, 0.18);
-    border-color: rgba(255, 255, 255, 0.35);
-    color: #ffffff;
-  }
-
-  :root[data-theme="dark"] .po-card.accent .po-icon {
-    background: var(--ok-bg);
-    border-color: var(--ok-line);
-    color: var(--brand-text);
-  }
-
   .po-card.warn .po-icon {
     background: var(--warn-bg);
     border-color: var(--warn-line);
@@ -113,36 +105,13 @@
     margin-top: 2px;
   }
 
+  /* a tint in both themes, like the other cards */
   .po-card.accent {
-    background: #16a34a;
-    border-color: #16a34a;
-  }
-
-  /* Text on a fixed green fill, so it takes a fixed light green -- --ok-bg
-     is a tint and drops to near-transparent in dark, which erased this
-     label against a card that had not changed. */
-  .po-card.accent .po-label,
-  .po-card.accent .po-note {
-    color: #dcfce7;
-  }
-
-  .po-card.accent .po-value {
-    color: #ffffff;
-  }
-
-  /* A card-sized block of saturated green glows on a dark ground. Same
-     green, carried as a tint with a hairline. */
-  :root[data-theme="dark"] .po-card.accent {
     background: var(--ok-bg);
     border-color: var(--ok-line);
   }
 
-  :root[data-theme="dark"] .po-card.accent .po-label,
-  :root[data-theme="dark"] .po-card.accent .po-note {
-    color: var(--text-2);
-  }
-
-  :root[data-theme="dark"] .po-card.accent .po-value {
+  .po-card.accent .po-value {
     color: var(--brand-text);
   }
 
@@ -157,7 +126,7 @@
 
   /* ---------- survival against the DENR threshold ---------- */
   .po-pass {
-    color: #15803d;
+    color: var(--brand-text);
     font-weight: 700;
   }
 
@@ -167,7 +136,7 @@
   }
 
   .po-none {
-    color: var(--text-3);
+    color: var(--text-2);
   }
 
   /* ---------- small pills ---------- */
@@ -187,7 +156,7 @@
 
   .po-pill-published {
     background: var(--ok-bg);
-    color: #15803d;
+    color: var(--brand-text);
   }
 
   .po-pill-queued {

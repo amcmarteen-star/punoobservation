@@ -206,10 +206,101 @@ def member_context(user):
 # leader
 # ----------------------------------------------------------------------
 
+def _gap(survival):
+    """'0.3 points below the 85% target'. Worked out from the figure as it
+    is shown, so the two always add up."""
+    diff = float(pct(survival)) - DENR_THRESHOLD
+    target = f"the {DENR_THRESHOLD:.0f}% target"
+    if not diff:
+        return f"exactly {target}"
+    size = f"{abs(diff):.1f}".removesuffix('.0')
+    return (f"{size} {'point' if size == '1' else 'points'} "
+            f"{'below' if diff < 0 else 'above'} {target}")
+
+
+def leader_findings(fig, rows, years, no_year, municipalities):
+    """What the leader's figures say, in words: the headline and the title
+    of each section. `rows` are the survival_rows of the same sites."""
+    total, measured = len(rows), fig['monitored']
+    below = sum(r['below'] for r in rows)
+    missing = total - measured
+    bare = sum(not r['seedlings'] for r in rows)
+    target = f"{DENR_THRESHOLD:.0f}%"
+
+    if not total:
+        headline = "Your organization has no official sites yet"
+        detail = "A site appears here once the CENRO approves its request."
+    elif not measured:
+        headline = (f"No survival figure yet for your {_plural(total, 'site')}")
+        detail = ("Survival appears here after a monitoring report is "
+                  "approved.")
+    else:
+        survival = f"Survival is {pct(fig['survival'])}%"
+        if measured * 2 < total:
+            headline = (f"{survival}, but only {measured} of {total} sites "
+                        f"{'has' if measured == 1 else 'have'} a figure")
+        else:
+            headline = f"{survival}, {_gap(fig['survival'])}"
+        parts = []
+        if below:
+            worst = next(r for r in rows if r['below'])
+            parts.append(
+                f"{_plural(below, 'site')} {'is' if below == 1 else 'are'} "
+                f"below {target}" + (": " if below == 1 else ", the lowest is ")
+                + f"{worst['name']} ({worst['survival_text']}).")
+        else:
+            parts.append(f"Every site with a figure meets {target}.")
+        if missing:
+            parts.append(
+                f"{_plural(missing, 'site')} {'has' if missing == 1 else 'have'}"
+                " no survival figure yet, so the average does not speak for "
+                f"{'it' if missing == 1 else 'them'}.")
+        detail = " ".join(parts)
+
+    if not measured:
+        survival_title = "No site has a survival figure yet"
+    elif measured == 1:
+        survival_title = ("The only measured site "
+                          f"{'is below' if below else 'meets'} {target}")
+    elif below:
+        survival_title = (f"{below} of {_plural(measured, 'measured site')} "
+                          f"{'is' if below == 1 else 'are'} below {target}")
+    else:
+        survival_title = f"Every measured site meets {target}"
+
+    filled = [y for y in years if y['target']]
+    if not filled:
+        years_title = "No contracted seedlings with a year yet"
+    elif len(filled) == 1 and not no_year:
+        years_title = f"All contracted seedlings are from {filled[0]['year']}"
+    elif len(filled) == 1:
+        years_title = (f"{filled[0]['target']:,} seedlings are from "
+                       f"{filled[0]['year']}")
+    else:
+        top = max(filled, key=lambda y: y['target'])
+        years_title = (f"{top['year']} was the biggest year, with "
+                       f"{top['target']:,} seedlings")
+
+    if not total:
+        map_title = "No sites to show yet"
+    elif municipalities == 1:
+        map_title = f"Your {_plural(total, 'site')} in one municipality"
+    else:
+        map_title = f"Your {total} sites are in {municipalities} municipalities"
+
+    return {
+        'headline': headline, 'detail': detail,
+        'survival_title': survival_title, 'years_title': years_title,
+        'map_title': map_title, 'filled_years': filled,
+        'total': total, 'measured': measured, 'below': below,
+        'meets': measured - below, 'missing': missing, 'bare': bare,
+    }
+
 def leader_context(user, org):
     member = member_context(user)
     fig = member['figures']
     member['kpis'] = tiles_for(fig, LEADER_SECTIONS)
+    site_tile, seedling_tile, survival_tile = member['kpis']
 
     waiting_members = (User.query
                        .filter(User.organization_id == org.organization_id,
@@ -253,6 +344,17 @@ def leader_context(user, org):
     # the official sites behind the survival figure, the same set it uses
     by_site = survival_rows([s.site_id for s in sites])
 
+    findings = leader_findings(
+        fig, by_site, years, no_year,
+        len({s.location.municipality for s in sites}))
+    member['map_section']['title'] = findings['map_title']
+    if findings['total']:
+        planted_at = findings['total'] - findings['bare']
+        site_tile['sub'] = f"{findings['measured']} with a survival figure"
+        seedling_tile['sub'] = f"contracted at {_plural(planted_at, 'site')}"
+    if fig['survival'] is not None:
+        survival_tile['sub'] = _gap(fig['survival'])
+
     invite_url = (url_for('organization.join_page', token=org.join_token,
                           _external=True) if org.join_token else None)
     return {
@@ -264,6 +366,7 @@ def leader_context(user, org):
         'gauge': fig['survival'],
         'gauge_text': (pct(fig['survival'])
                        if fig['survival'] is not None else None),
+        'findings': findings,
         'survival_rows': by_site,
         'survival_note': survival_note(by_site),
         'years': years,

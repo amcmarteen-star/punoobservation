@@ -219,6 +219,15 @@ active_page = 'review_requests' %} {% block extra_head %}
   /* # column: muted and narrow */
   .req-table .req-id { width: 3.5rem; color: var(--text-2); font-size: 0.8rem; font-weight: 400; }
   @media (prefers-reduced-motion: reduce) { .req-group-head::before { transition: none; } }
+
+  /* Phones: one card per request. The opened summary is one block. */
+  @media (max-width: 599.98px) {
+    table.req-table td:first-child { color: var(--text-heading); }
+    table.req-table .req-toggle-cell { display: none; }
+    table.req-table .req-summary td { display: block; text-align: left; }
+    table.req-table .req-summary td::before { content: none; }
+    table.req-table .req-open { min-height: 2.75rem; }
+  }
 </style>
 {% endblock %} {% block content %}
 
@@ -352,7 +361,7 @@ active_page = 'review_requests' %} {% block extra_head %}
     </summary>
     {% if g.count %}
     <div class="sites-scroll-wrap table-freeze-wrap">
-      <table class="um-table sites-table req-table" data-freeze="2">
+      <table class="um-table um-stack um-stack-lines sites-table req-table" data-freeze="2">
         <thead>
           <tr>
             <th class="req-id">#</th>
@@ -381,32 +390,32 @@ active_page = 'review_requests' %} {% block extra_head %}
           tabindex="0"
           data-search="{{ ((r.requester.username if r.requester else '') ~ ' ' ~ (r.location.barangay if r.location else '') ~ ' ' ~ (r.location.municipality if r.location else '') ~ ' ' ~ (r.description or '') ~ ' ' ~ (r.request_type or '') ~ ' ' ~ (r.organization.organization_name if r.organization else 'no organization') ~ ' ' ~ r.request_id)|lower|e }}"
         >
-          <td class="num-cell req-id">{{ r.request_id }}</td>
-          <td>
+          <td data-label="Request" class="num-cell req-id stack-id">{{ r.request_id }}</td>
+          <td data-label="Requested by">
             {% if r.requester %}
             <div class="fw-semibold">{{ r.requester.username }}</div>
             <div class="req-cell-secondary">{{ r.organization.organization_name if r.organization else 'No organization' }}</div>
             {% else %} &mdash; {% endif %}
           </td>
-          <td>
+          <td data-label="Location">
             {% if r.location %}
             <div class="fw-semibold">{{ r.location.barangay }}</div>
             <div class="req-cell-secondary">{{ r.location.municipality }}</div>
             {% else %} &mdash; {% endif %}
           </td>
-          <td>
+          <td data-label="Type">
             <div class="fw-semibold">{{ r.request_type }}</div>
             <div class="req-cell-secondary">{% if r.proposed_area_ha %}{{ r.proposed_area_ha }} ha proposed{% else %}area not stated{% endif %}</div>
           </td>
-          <td class="req-date">{{ r.date_submitted|datetime_ph }}</td>
-          <td>
+          <td data-label="Submitted" class="req-date">{{ r.date_submitted|datetime_ph }}</td>
+          <td data-label="Status">
             <span
               class="status-pill status-{{ r.status|lower|replace(' ', '-') }}"
             >
               {{ r.status|request_label }}
             </span>
           </td>
-          <td>
+          <td data-label="">
             <a
               href="{{ url_for('admin.review_request_detail', request_id=r.request_id) }}"
               class="req-open"
@@ -414,7 +423,7 @@ active_page = 'review_requests' %} {% block extra_head %}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a
             >
           </td>
-          <td class="req-toggle-cell">
+          <td data-label="" class="req-toggle-cell">
             <span class="req-toggle" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             </span>

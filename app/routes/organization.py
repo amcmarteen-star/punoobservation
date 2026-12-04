@@ -309,7 +309,8 @@ def _members_view(org, user):
     members = (User.query
                .filter(User.organization_id == org.organization_id,
                        User.org_status == 'active')
-               .order_by(User.org_role.desc(), User.username).all())
+               # 'leader' sorts before 'member'
+               .order_by(User.org_role, User.username).all())
 
     # The link exists once a leader has been appointed. See appoint_leader.
     invite_url = (url_for('organization.join_page', token=org.join_token,

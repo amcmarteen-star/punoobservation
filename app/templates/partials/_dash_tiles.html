@@ -4,30 +4,18 @@
    there and highlights it. Optional `metric` also picks that map metric;
    optional `go` replaces the "See chart" hint. Optional `count`: when it
    is 0 the hint is hidden. Works without JavaScript. #}
-<style>
-  .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-                gap: 0.75rem; margin: 1rem 0; }
-  .dash-tile { padding: 1rem; border-radius: 0.75rem; background: rgba(0,0,0,0.035);
-               display: flex; flex-direction: column; gap: 0.25rem;
-               color: inherit; text-decoration: none; border: 1px solid transparent;
-               transition: background-color 0.15s, border-color 0.15s; }
-  a.dash-tile:hover { background: rgba(0,0,0,0.07); border-color: rgba(0,0,0,0.12); }
-  a.dash-tile:focus-visible, .cd-action:focus-visible {
-    outline: 3px solid #4f7a5c; outline-offset: 2px; }
-  .dash-tile-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
-  .dash-tile-value { font-size: 1.6rem; font-weight: 700; }
-  .dash-tile.is-below .dash-tile-value { color: #b91c1c; }
-  .dash-tile.is-ok .dash-tile-value { color: #15803d; }
-  .dash-tile-sub { font-size: 0.8rem; opacity: 0.75; }
-  .dash-tile-go { font-size: 0.75rem; font-weight: 600; opacity: 0.8; margin-top: 0.15rem; }
-  .dash-story { font-size: 1.05rem; margin: 0.5rem 0 0; }
-  .dash-flash { animation: dash-flash 1.6s ease-out; }
-  @keyframes dash-flash { 0%, 40% { box-shadow: 0 0 0 4px #7fa88a; } 100% { box-shadow: 0 0 0 4px transparent; } }
-  @media (prefers-reduced-motion: reduce) {
-    .dash-tile { transition: none; }
-    .dash-flash { animation: none; box-shadow: 0 0 0 4px #7fa88a; }
-  }
-</style>
+{% from 'partials/_dash_icon.html' import icon %}
+{% set tile_icons = {'Sites': 'sprout', 'Official sites': 'sprout', 'Simulated sites': 'sprout',
+                     'Area': 'area', 'Seedlings (contracted)': 'leaf', 'Survival': 'pulse',
+                     'Delivery': 'check', 'Visits this week': 'calendar',
+                     'Overdue': 'alert', 'Awaiting approval': 'clock'} %}
+{# Decorative photos: small crops of the landing page's, in images/dash/.
+   A label that is not listed has no photo. #}
+{% set tile_photos = {'Sites': 'sites', 'Official sites': 'sites', 'Simulated sites': 'sites',
+                      'Area': 'area', 'Seedlings (contracted)': 'seedlings', 'Survival': 'survival',
+                      'Delivery': 'delivery', 'Visits this week': 'visits',
+                      'Overdue': 'overdue', 'Awaiting approval': 'approval'} %}
+{% macro photo(label) %}{% if label in tile_photos %}<span class="dash-tile-photo" aria-hidden="true" style="background-image: url('{{ url_for('static', filename='images/dash/' ~ tile_photos[label] ~ '.jpg') }}')"></span>{% endif %}{% endmacro %}
 <div class="dash-tiles">
   {% for t in tiles %}
   {% if t.href %}
@@ -40,6 +28,8 @@
     {% if t.count is not defined or t.count %}
     <span class="dash-tile-go" aria-hidden="true">{{ t.go or 'See chart' }} &darr;</span>
     {% endif %}
+    {{ photo(t.label) }}
+    <span class="dash-tile-icon">{{ icon(tile_icons.get(t.label, 'chart')) }}</span>
   </a>
   {% else %}
   {# A plain tile: nothing on this page explains it yet. #}
@@ -47,6 +37,8 @@
     <span class="dash-tile-label">{{ t.label }}</span>
     <span class="dash-tile-value">{{ t.value }}</span>
     <span class="dash-tile-sub">{{ t.sub }}</span>
+    {{ photo(t.label) }}
+    <span class="dash-tile-icon">{{ icon(tile_icons.get(t.label, 'chart')) }}</span>
   </div>
   {% endif %}
   {% endfor %}

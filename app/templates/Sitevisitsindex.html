@@ -15,6 +15,15 @@
   .sv-stage.s4 { background: var(--ok-bg); color: var(--ok-text); }
   .sv-stage.s5 { background: var(--danger-bg); color: var(--danger-strong); }
   .sv-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+  @media (min-width: 600px) {
+    .sv-index th:nth-child(1) { width: 24%; }
+    .sv-index th:nth-child(4) { width: 7%; }
+    .sv-index th:nth-child(5) { width: 20%; }
+    .sv-index th:nth-child(6) { width: 20%; }
+  }
+  @media (max-width: 599.98px) {
+    .sv-actions > a { min-height: 2.75rem; }
+  }
   .sv-mine-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
   .sv-mine-row:last-child { border-bottom: none; }
 </style>
@@ -58,7 +67,7 @@
 <div class="um-table-card">
   {% if rows %}
   <div class="um-scroll-wrap">
-    <table class="um-table">
+    <table class="um-table um-stack um-stack-lines dash-table sv-index">
       <thead>
         <tr>
           <th>Site</th>
@@ -92,7 +101,7 @@
               <span class="text-secondary">None yet</span>
             {% endif %}
           </td>
-          <td>
+          <td data-label="">
             <div class="sv-actions">
               <a href="{{ url_for('visits.site_visits', site_id=s.site_id) }}" class="um-btn-ghost">View</a>
               {# only the officer sent there can record a visit #}

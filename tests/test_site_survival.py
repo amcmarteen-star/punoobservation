@@ -15,6 +15,7 @@ WHAT IS UNDER TEST
     4  CENRO: the same table, its own real sites only
     5  leader: "Still under review" lists open requests and their sites only
     6  the species card uses the request form's range filter
+    7  leader: the headline and titles say what the figures mean
 
 RUN
 
@@ -38,6 +39,7 @@ from app.models import (                                 # noqa: E402
     Location, MonitoringReport, Organization, ReforestationRecord, Request,
     Site, TreeSpecie, User,
 )
+from app.services.dashboard_data import leader_findings  # noqa: E402
 from app.services.site_survival import pct              # noqa: E402
 
 RESULTS = []
@@ -78,6 +80,35 @@ def table(html):
 def in_order(html, *marks):
     at = [html.find(m) for m in marks]
     return -1 not in at and at == sorted(at), at
+
+
+def run_findings():
+    """7: the sentences for sparse data, without a database."""
+    def say(rates, seedlings=100, years=(), no_year=0):
+        rows = [{'name': f'S{i}', 'survival': v, 'seedlings': seedlings,
+                 'survival_text': None if v is None else f'{pct(v)}%',
+                 'below': v is not None and v < 85} for i, v in enumerate(rates)]
+        known = [v for v in rates if v is not None]
+        fig = {'monitored': len(known),
+               'survival': sum(known) / len(known) if known else None}
+        return leader_findings(fig, rows, list(years), no_year, 2)
+
+    f = say([84.7] + [None] * 10, years=[{'year': 2022, 'target': 70400},
+                                         {'year': 2024, 'target': 0}])
+    check('7 few sites measured: the headline says so',
+          f['headline'] == 'Survival is 84.7%, but only 1 of 11 sites has a figure',
+          f['headline'])
+    check('7 one measured site, one year with seedlings',
+          f['survival_title'] == 'The only measured site is below 85%'
+          and f['years_title'] == 'All contracted seedlings are from 2022'
+          and (f['below'], f['meets'], f['missing']) == (1, 0, 10), f)
+    check('7 no figure, and no site',
+          say([None, None])['headline'] == 'No survival figure yet for your 2 sites'
+          and say([])['headline'] == 'Your organization has no official sites yet')
+    f = say([90.0, 86.0])
+    check('7 all meet the target',
+          f['headline'] == 'Survival is 88%, 3 points above the 85% target'
+          and f['detail'] == 'Every site with a figure meets 85%.', f)
 
 
 def run(app, s):
@@ -158,6 +189,13 @@ def run(app, s):
     check('1 a rounded figure never hides the target',
           [pct(v) for v in (84.6, 84.96, 85.0, 84.4)]
           == ['84.6', '84.9', '85', '84'])
+
+    check('7 the headline is the figure, and the lowest site is named',
+          'id="dash-headline">Survival is 80%, 5 points below the 85% target<' in html
+          and '2 sites are below 85%, the lowest is SV Low (60%).' in html)
+    check('7 the section title counts measured sites only',
+          '<h3>2 of 4 measured sites are below 85%</h3>' in html)
+    run_findings()
 
     # ---- 2
     for who, page in (('leader', html), ('member', member)):

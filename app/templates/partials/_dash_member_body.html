@@ -1,52 +1,5 @@
-{# The member's view, below the summary (_dash_summary.html). Used by the
-   member page and, below the charts, by the leader page. Needs `d` from services/dashboard_data.py member_context(). #}
-{% if d.timeline %}
-<div class="um-panel">
-  <div class="um-panel-head"><h3>Your latest request</h3></div>
-  <div style="padding: 1.25rem;">
-    {% set timeline = d.timeline %}
-    {% include 'partials/_request_stepper.html' %}
-    <p><a href="{{ url_for('dashboard.request_detail', request_id=d.request.request_id) }}">Open the request</a></p>
-  </div>
-</div>
-{% endif %}
+{# The member's view, below the summary (_dash_summary.html). The leader's
+   page uses the same two parts in its own sections. #}
+{% include 'partials/_dash_next.html' %}
 
-<div class="um-panel">
-  <div class="um-panel-head"><h3>Species that suit your barangay</h3></div>
-  <div style="padding: 1.25rem;">
-    {% if not d.barangay %}
-      <p>Set your barangay in <a href="{{ url_for('dashboard.my_account') }}#barangay">My Account</a> to see species for it.</p>
-    {% elif d.species.found and d.species.recommendations %}
-      <ol>
-        {% for sp in d.species.recommendations %}
-        <li>
-          <strong>{{ sp.specie_name }}</strong>
-          <span class="text-secondary"><em>{{ sp.scientific_name }}</em></span>
-        </li>
-        {% endfor %}
-      </ol>
-      <p><a href="{{ url_for('dashboard.recommendations') }}">See the full list</a></p>
-    {% elif d.species.found %}
-      <p>{{ d.species.reason }}</p>
-    {% else %}
-      <p>No characteristic data for {{ d.barangay.barangay }} yet.</p>
-    {% endif %}
-  </div>
-</div>
-
-<div class="um-panel" id="dash-sites" tabindex="-1">
-  {% set ms = d.map_section %}
-  <div class="um-panel-head"><h3>{{ ms.title }}</h3></div>
-  <div style="padding: 1.25rem;">
-      {% if ms.unmapped %}<p class="text-secondary small">{{ ms.unmapped }} without a map position, not drawn.</p>{% endif %}
-      {% if d.barangay %}<p class="text-secondary small">Sites in {{ d.barangay.barangay }}, your barangay, have a dark ring.</p>{% endif %}
-      <div id="dash-map" style="height: 280px; border-radius: 0.5rem;"></div>
-      <div id="dash-map-key" class="dash-map-key"
-           style="display: none; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; font-size: 0.8rem;">
-        <span data-key="exact"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#43a047" stroke="#1b5e20" stroke-width="1.5"/></svg> Site location</span>
-        <span data-key="approx"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#1b5e20" stroke-width="2.5"/></svg> Approximate location (barangay centre)</span>
-        <span data-key="home"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="#43a047" stroke="#0b2e13" stroke-width="2.5"/></svg> Your barangay</span>
-      </div>
-      <p style="margin-top: 0.75rem;"><a href="{{ url_for('dashboard.gis_map') }}">Open the full map</a></p>
-  </div>
-</div>
+{% include 'partials/_dash_sites_map.html' %}

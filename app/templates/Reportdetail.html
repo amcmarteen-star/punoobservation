@@ -272,7 +272,7 @@
   {% if not full_count %}
   <div class="rep-calc-line">
     <span class="lbl">Mean per plot</span>
-    <span class="val">{{ report.mean_per_plot }} (sd {{ report.stdev_per_plot }})</span>
+    <span class="val">{% if report.mean_per_plot is not none %}{{ report.mean_per_plot }}{% if report.stdev_per_plot is not none %} (sd {{ report.stdev_per_plot }}){% endif %}{% else %}&mdash;{% endif %}</span>
   </div>
   {% endif %}
   <div class="rep-calc-line">

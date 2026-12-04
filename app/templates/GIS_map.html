@@ -34,18 +34,21 @@
     background-color: #121212;
   }
 
-  /* One row: district filter, the Layers menu and the heat map, all
-     grouped on the left. The layer checkboxes live in the Layers popover,
-     which is what keeps the row from crowding. Overflow stays visible so
-     the popover can hang over the map. */
+  /* What the map shows on the left, finding a place on the right. Every
+     control is --ctl high with its label on top, and they line up along
+     the bottom. The layer checkboxes live in the Layers popover, which is
+     what keeps the row from crowding. Overflow stays visible so the
+     popover can hang over the map. When the row is full, the search
+     moves to a row of its own. */
   .map-topbar {
+    --ctl: 36px;
     position: relative;
     z-index: 20;
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: 54px;
-    padding: 0 1.5rem;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem 1rem;
+    padding: 0.6rem 1.5rem 0.75rem;
     white-space: nowrap;
     background-color: var(--surface-1);
     border-bottom: 1px solid var(--line);
@@ -55,29 +58,32 @@
 
   .map-topbar .toolbar-group {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 0.6rem;
   }
 
-  .map-topbar .toolbar-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    color: var(--text-2);
+  .map-topbar .tb-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
   }
 
-  .map-topbar .tb-divider {
-    width: 1px;
-    height: 1.5rem;
-    background-color: var(--line);
+  .map-topbar .toolbar-label,
+  .map-search-field label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-2);
   }
 
   /* District: radios drawn as a segmented control. The inputs stay in the
      DOM (filterDistricts reads them) and keep keyboard arrows working. */
   .map-topbar .seg {
     display: inline-flex;
-    padding: 0.2rem;
+    box-sizing: border-box;
+    height: var(--ctl);
+    padding: 3px;
     gap: 0.15rem;
     background-color: var(--surface-2);
     border: 1px solid var(--line);
@@ -86,7 +92,11 @@
 
   .map-topbar .seg label {
     position: relative;
-    padding: 0.3rem 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25em;
+    padding: 0 0.75rem;
     border-radius: 6px;
     font-size: 0.82rem;
     font-weight: 600;
@@ -127,7 +137,7 @@
 
   .map-topbar .tb-step {
     width: 1rem;
-    height: 1rem;
+    height: var(--ctl);
     color: var(--text-2);
     flex: none;
   }
@@ -156,8 +166,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    min-height: 34px;
-    padding: 0.3rem 0.7rem;
+    box-sizing: border-box;
+    height: var(--ctl);
+    padding: 0 0.75rem;
     border: 1px solid var(--line);
     border-radius: 8px;
     background-color: var(--surface-1);
@@ -204,6 +215,7 @@
 
   .layers-pop {
     position: absolute;
+    z-index: 1250;   /* over the search boxes, when they are on the next row */
     top: calc(100% + 8px);
     left: 0;
     width: 300px;
@@ -280,45 +292,30 @@
   /* Narrow windows: the row wraps; the map below shrinks to match. */
   @media (max-width: 860px) {
     .map-topbar {
-      flex-wrap: wrap;
-      align-content: center;
-      gap: 0.5rem 0.6rem;
-      padding: 0.6rem calc(0.75rem + env(safe-area-inset-right))
-               0.6rem calc(0.75rem + env(safe-area-inset-left));
-    }
-    .map-topbar .tb-divider {
-      display: none;
+      --ctl: 42px;
+      gap: 0.75rem;
+      padding: 0.75rem calc(0.75rem + env(safe-area-inset-right))
+               0.75rem calc(0.75rem + env(safe-area-inset-left));
     }
     .map-topbar .tb-district,
-    .map-topbar .tb-subdistrict {
+    .map-topbar .tb-subdistrict,
+    .map-topbar .tb-subdistrict .tb-field,
+    .map-topbar .tb-search {
       width: 100%;
     }
     .map-topbar .tb-step {
       display: none;
     }
-    .map-topbar .seg {
-      flex: 1;
-    }
     .map-topbar .seg label {
       flex: 1;
-      text-align: center;
-      padding: 0.45rem 0.4rem;
+      padding: 0 0.4rem;
     }
     .map-topbar .tb-heat {
       flex: 1;
       min-width: 0;
     }
     .map-topbar .heat-select {
-      width: 100%;
-    }
-    .map-topbar .tb-heat .heat-select select {
-      flex: 1;
-      width: 100%;
-      min-width: 0;
-      min-height: 38px;
-    }
-    .layers-btn {
-      min-height: 38px;
+      flex: 1 1 0;
     }
     .layers-pop {
       width: min(300px, calc(100vw - 1.5rem));
@@ -367,10 +364,6 @@
   }
 
   @media (max-width: 420px) {
-    /* the segmented control says what it is; the label is spare */
-    .map-topbar .tb-district > .toolbar-label {
-      display: none;
-    }
     /* "District" is already the row's label, so the buttons say "2" */
     .map-topbar .seg-word {
       display: none;
@@ -1108,27 +1101,40 @@
     font-weight: 600;
   }
   /* --- heatmap selector --- */
-  .map-topbar .heat-select {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: 500;
-    color: var(--text-body);
-  }
-
-  .map-topbar .heat-select select {
-    min-height: 34px;
-    min-width: 11rem;
-    font: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
-    padding: 0.3rem 0.6rem;
+  .map-topbar .heat-select select,
+  .map-search-field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--ctl);
+    padding: 0 0.7rem;
     border: 1px solid var(--line);
     border-radius: 8px;
+    background-color: var(--surface-1);
     color: var(--text-strong);
+    font: inherit;
+    font-size: 0.82rem;
+  }
+
+  /* the same arrow as the Layers button, not each browser's own */
+  .map-topbar .heat-select select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 10.5rem;
+    padding-right: 1.9rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8c84' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 0.8rem;
+    font-weight: 600;
     cursor: pointer;
   }
 
+  /* "Show as" does nothing until a heat map is on (setHeatmap enables it) */
+  .map-topbar .heat-view:has(select:disabled) {
+    display: none;
+  }
+
+  .map-search-field input:hover:not(:disabled),
   .map-topbar .heat-select select:hover {
     border-color: var(--line-strong);
   }
@@ -1196,54 +1202,6 @@
     color: var(--text-2);
     font-size: 0.68rem;
     max-width: 190px;
-  }
-
-  /* --- site areas view --- */
-  /* Heat map and Show as side by side; on a narrow bar they wrap */
-  .map-topbar .tb-heat {
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
-  /* Desktop: Heat map and Show as stay on one row. The search boxes
-     give up width instead (they used to grow and squeeze this group
-     into two rows even on a wide screen). */
-  @media (min-width: 861px) {
-    .map-topbar .tb-heat {
-      flex: 0 0 auto;
-      flex-wrap: nowrap;
-    }
-    /* When the three boxes do not fit beside the filters (1280-1536),
-       the search group moves to its own row, boxes still side by side,
-       instead of stacking them on top of each other. */
-    .map-topbar {
-      flex-wrap: wrap;
-      row-gap: 0.5rem;
-      padding-top: 0.5rem;
-      padding-bottom: 0.5rem;
-    }
-    /* #mapTopbar: these must beat the general toolbar-search rule
-       further down the file. */
-    #mapTopbar .tb-search {
-      flex: 1 1 27rem;
-      min-width: 27rem;
-      flex-wrap: nowrap;
-      justify-content: flex-end;
-    }
-    #mapTopbar .tb-search .place-picker {
-      display: flex;
-      gap: 0.5rem;
-      flex: 0 1 auto;
-      min-width: 0;
-    }
-    #mapTopbar .map-search-field {
-      flex: 0 1 11rem;
-      min-width: 7rem;
-    }
-  }
-
-  .map-topbar .heat-view select {
-    min-width: 9rem;
   }
 
   /* "these squares are made up", impossible to miss under the legend */
@@ -1336,7 +1294,8 @@
   .map-topbar .place-locate { position: relative; flex: 0 0 auto; }
   .map-topbar .place-locate-text { position: absolute; width: 1px; height: 1px;
                                    overflow: hidden; clip: rect(0 0 0 0); }
-  .map-topbar .place-locate-btn { min-height: 31px; padding: 0.3rem 0.5rem; }
+  .map-topbar .place-locate-btn { box-sizing: border-box; justify-content: center; width: var(--ctl);
+                                  height: var(--ctl); min-height: 0; padding: 0; }
   .map-topbar .place-locate-msg { position: absolute; top: calc(100% + 6px); right: 0;
                                   width: 18rem; z-index: 1300; padding: 0.5rem 0.65rem;
                                   background: var(--surface-1, #fff); border: 1px solid var(--line, #d1d5db);
@@ -1344,12 +1303,30 @@
                                   white-space: normal; }
 
   /* toolbar search */
-  .map-topbar .tb-search { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-end; }
-  .map-search-field { display: flex; flex-direction: column; gap: 2px; min-width: 9.5rem; flex: 1 1 9.5rem; }
-  .map-search-field label { font-size: 0.7rem; font-weight: 600; opacity: 0.8; }
-  .map-search-field input { padding: 0.35rem 0.55rem; font-size: 0.82rem; border-radius: 6px;
-                            border: 1px solid var(--line, #d1d5db); background: var(--surface-1, #fff);
-                            color: var(--text-strong, #111827); }
+  .map-topbar .tb-search { flex: 1 1 30rem; min-width: 0; gap: 0.5rem; }
+  .map-search-field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 0; min-width: 0; }
+  .map-search-field input { text-overflow: ellipsis; }
+  .map-search-field input::placeholder { color: var(--text-2); opacity: 1; }
+  .map-search-field input:focus { border-color: var(--brand-text); }
+  .map-search-field input:disabled { background-color: var(--surface-2); color: var(--text-2); cursor: not-allowed; }
+  @media (max-width: 860px) {
+    .map-topbar .tb-search { flex-basis: 100%; }
+    .map-topbar .heat-select select { min-width: 0; text-overflow: ellipsis; }
+  }
+  @media (max-width: 599.98px) {
+    /* municipality | barangay, then site | my location */
+    .map-topbar .tb-search { flex-wrap: wrap; gap: 0.75rem 0.5rem; }
+    .map-topbar .place-picker .map-search-field { flex-basis: calc(50% - 0.25rem); }
+    .map-topbar .tb-search > .map-search-field { flex-basis: calc(100% - var(--ctl) - 0.5rem); }
+    /* two boxes do not fit beside Layers */
+    .map-topbar .tb-heat:has(#heatView:enabled) { flex-basis: 100%; }
+    /* 16px, or iOS zooms in on focus */
+    .map-search-field input, .map-topbar .heat-select select { font-size: 16px; }
+    .map-search-field input::placeholder { font-size: 0.82rem; }
+  }
+  /* My location is an action, not a filter: last, at the far right */
+  .map-topbar .tb-search > .map-search-field { order: 1; }
+  .map-topbar .tb-search .place-locate { order: 2; }
   .map-search-field .place-combo-list { z-index: 1200; overflow-x: hidden; }
   /* the site list is wider than its box, and wraps instead of scrolling */
   #map-site-list { min-width: 18rem; right: auto; max-width: min(24rem, 92vw); }
@@ -1543,11 +1520,6 @@
      A <select> with no background of its own is painted by the browser,
      and under color-scheme: dark that is a dark box -- which is why this
      one turned into dark-on-dark the moment the theme flipped. */
-  .map-topbar .heat-select select {
-    background-color: var(--surface-1);
-    color: var(--text-strong);
-  }
-
   .map-topbar .heat-select select option {
     background-color: var(--surface-1);
     color: var(--text-strong);
@@ -1865,7 +1837,7 @@
    "Pangasinan" for province-wide users, whose map shows every CENRO. #}
 <div class="topbar-title">{{ region_label }}</div>
 {% endblock %} {% block topbar%}
-{# One row, grouped left: district filter | Layers menu | heat map.
+{# What the map shows (area, layers, heat map), then finding a place.
    The four layer checkboxes sit in the Layers popover. Every id and
    handler is unchanged, so the map script needs no edits. #}
 <div class="map-topbar" id="mapTopbar">
@@ -1887,7 +1859,7 @@
   {% set many_areas = map_areas|length > 1 %}
   {% if district_files %}
   {% if many_areas %}
-  <div class="toolbar-group tb-district">
+  <div class="tb-field tb-district">
     <span class="toolbar-label" id="areaLabel">Area</span>
     <div class="seg" role="radiogroup" aria-labelledby="areaLabel">
       {% for a in map_areas %}
@@ -1911,6 +1883,7 @@
     {% if many_areas %}
     <svg class="tb-step" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
     {% endif %}
+    <div class="tb-field">
     <span class="toolbar-label" id="districtLabel">District</span>
     <div class="seg" role="radiogroup" aria-labelledby="districtLabel">
       {% for d in district_files %}
@@ -1927,9 +1900,9 @@
         No borders
       </label>
     </div>
+    </div>
   </div>
 
-  <span class="tb-divider" aria-hidden="true"></span>
   {% endif %}
 
   <div class="layers-menu" id="layersMenu">
@@ -2004,10 +1977,8 @@
     </div>
   </div>
 
-  <span class="tb-divider" aria-hidden="true"></span>
-
   <div class="toolbar-group tb-heat">
-    <label class="heat-select">
+    <label class="tb-field heat-select">
       <span class="toolbar-label">Heat map</span>
       <select id="heatMetric" onchange="setHeatmap(this.value)">
         <option value="">Off</option>
@@ -2019,7 +1990,7 @@
     </label>
     {# Site areas: one shape per site (its surveyed boundary, or a synthetic
        square of its size). Whole barangays: the shading of each barangay. #}
-    <label class="heat-select heat-view">
+    <label class="tb-field heat-select heat-view">
       <span class="toolbar-label">Show as</span>
       <select id="heatView" disabled
               onchange="setHeatmap(document.getElementById('heatMetric').value)">
@@ -2028,8 +1999,6 @@
       </select>
     </label>
   </div>
-
-  <span class="tb-divider" aria-hidden="true"></span>
 
   {# Search: the shared place picker (municipality -> barangay) and a site
      box built on the same combo (PlacePicker.makeCombo). Picking zooms

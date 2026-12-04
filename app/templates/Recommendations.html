@@ -9,47 +9,31 @@
   /* The barangay tiles fill the row: as many 140px+ columns as fit, each
      stretched to share the width. Phones get two columns (further down). */
   .profile-strip {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
     margin-bottom: 1rem;
   }
 
   .profile-chip {
-    background: #16a34a;
-    color: #ffffff;
-    border: 1px solid transparent;
+    background: var(--ok-bg);
+    color: var(--text-heading);
+    border: 1px solid var(--ok-line);
     border-radius: 8px;
     padding: 0.65rem 1rem;
-    min-width: 140px;
+    flex: 1 1 140px;
+    max-width: 15rem;
+    box-sizing: border-box;
   }
 
-  /* Five solid blocks of saturated green are fine against paper; on a dark
-     card they glow and outshout the table they are introducing. Same green,
-     read as a tint with a hairline instead of a fill. */
-  :root[data-theme="dark"] .profile-chip {
-    background: var(--ok-bg);
-    border-color: var(--ok-line);
-    color: var(--brand-text);
-  }
-
-  /* The label leans on opacity over white, which goes muddy once the text
-     is green; give it its own step instead. */
-  :root[data-theme="dark"] .profile-chip .label {
-    opacity: 1;
-    color: var(--text-2);
-  }
-
-  :root[data-theme="dark"] .profile-chip .value {
-    color: var(--text-heading);
-  }
-
+  /* A tint with a hairline in both themes: five solid green blocks outshout
+     the table they introduce, and their labels were too faint to read. */
   .profile-chip .label {
     display: block;
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    opacity: 0.75;
+    color: var(--text-2);
   }
 
   .profile-chip .value {
@@ -155,9 +139,12 @@
     background: var(--text-3);
   }
 
+  .in-range-yes,
+  .in-range-no { display: inline-block; white-space: nowrap; }
+
   .in-range-yes {
     background: var(--ok-bg);
-    color: #15803d;
+    color: var(--brand-text);
     padding: 3px 8px;
     border-radius: 999px;
     font-size: 0.75rem;
@@ -320,7 +307,7 @@
     color: var(--text-3);
   }
 
-  .match-strong  { color: #15803d; font-weight: 600; }
+  .match-strong  { color: var(--brand-text); font-weight: 600; }
   .match-moderate{ color: var(--warn-strong); font-weight: 600; }
   .match-weak    { color: var(--danger-strong); font-weight: 600; }
   .match-none    { color: var(--text-3); }
@@ -689,7 +676,7 @@
   .rec-picker-row input { width: 100%; min-height: 44px; font-size: 16px; }
 
   .profile-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-  .profile-chip { min-width: 0; padding: 0.55rem 0.75rem; }
+  .profile-chip { min-width: 0; max-width: none; padding: 0.55rem 0.75rem; }
   .profile-chip .value { font-size: 1rem; overflow-wrap: anywhere; }
   .profile-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
@@ -1041,15 +1028,15 @@
   <div class="profile-strip mt-3">
     <div class="profile-chip">
       <span class="label">Elevation</span>
-      <span class="value">{{ result.site_profile.elevation_m | round(0) | int }} m</span>
+      <span class="value">{% if result.site_profile.elevation_m is not none %}{{ result.site_profile.elevation_m | round(0) | int }} m{% else %}&mdash;{% endif %}</span>
     </div>
     <div class="profile-chip">
       <span class="label">Avg temperature</span>
-      <span class="value">{{ result.site_profile.avg_temp_c }} &deg;C</span>
+      <span class="value">{% if result.site_profile.avg_temp_c is not none %}{{ result.site_profile.avg_temp_c }} &deg;C{% else %}&mdash;{% endif %}</span>
     </div>
     <div class="profile-chip">
       <span class="label">Annual rainfall</span>
-      <span class="value">{{ result.site_profile.annual_rainfall_mm | round(0) | int }} mm</span>
+      <span class="value">{% if result.site_profile.annual_rainfall_mm is not none %}{{ result.site_profile.annual_rainfall_mm | round(0) | int }} mm{% else %}&mdash;{% endif %}</span>
     </div>
     <div class="profile-chip">
       <span class="label">Soil texture</span>

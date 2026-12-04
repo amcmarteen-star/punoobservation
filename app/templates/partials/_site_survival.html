@@ -1,26 +1,27 @@
 {# Survival site by site, under a survival figure. Needs `survival_rows` and
    `survival_note` (services/site_survival.py). #}
-<style>
-  .ss-wrap { margin-top: 0.75rem; max-height: 30rem; overflow: auto; }
-  .ss-code { display: block; font-size: 0.75rem; opacity: 0.75; }
-  .ss-flag { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px;
-             background: var(--danger-bg); color: var(--danger-strong); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
-  .ss-wrap td { white-space: normal; }
-</style>
-{% if survival_note %}<p class="text-secondary small" style="margin: 0.5rem 0 0;">{{ survival_note }}</p>{% endif %}
+{# With `fold_empty`, the sites without a figure are folded away under a
+   button. They are all in the page, so it also works without JavaScript. #}
+{% set empty = survival_rows|selectattr('survival', 'none')|list|length %}
+{% set fold = fold_empty and empty > 1 and empty < survival_rows|length %}
+{% if survival_note %}<p class="dash-note">{{ survival_note }}</p>{% endif %}
 {% if survival_rows %}
 <div class="ss-wrap" tabindex="0" role="region" aria-label="Survival by site">
-  <table class="um-table um-stack" id="site-survival">
+  <table class="um-table um-stack dash-table" id="site-survival">
     <thead>
       <tr><th>Site</th><th>Barangay</th><th>Contracted seedlings</th><th>Survival</th><th>Source</th><th>Year contracted</th></tr>
     </thead>
     <tbody>
       {% for r in survival_rows %}
+      {% if fold and r.survival is none and loop.previtem.survival is not none %}
+    </tbody>
+    <tbody id="ss-rest">
+      {% endif %}
       <tr data-site="{{ r.site_id }}">
         <td data-label="Site">{{ r.name }}{% if r.code %}<span class="ss-code">{{ r.code }}</span>{% endif %}</td>
         <td data-label="Barangay">{{ r.barangay }}</td>
         <td data-label="Contracted seedlings">{{ '{:,}'.format(r.seedlings) }}</td>
-        <td data-label="Survival">{{ r.survival_text or 'No reports yet' }}{% if r.below %} <span class="ss-flag">Below 85%</span>{% endif %}</td>
+        <td data-label="Survival">{% if r.survival_text %}<span><span class="ss-rate">{{ r.survival_text }}</span>{% if r.below %} <span class="ss-flag">Below 85%</span>{% endif %}<span class="ss-meter{{ ' is-below' if r.below else '' }}" aria-hidden="true"><i style="width: {{ [r.survival, 100]|min }}%"></i></span></span>{% else %}<span class="ss-none">No reports yet</span>{% endif %}</td>
         <td data-label="Source">{{ r.source or '—' }}</td>
         <td data-label="Year contracted">{{ r.year or '—' }}</td>
       </tr>
@@ -28,4 +29,21 @@
     </tbody>
   </table>
 </div>
+{% if fold %}
+<button type="button" class="um-btn-ghost ss-more" id="ss-more" aria-controls="ss-rest" aria-expanded="true" hidden>Show the {{ empty }} sites with no figure yet</button>
+<script>
+  (function () {
+    var btn = document.getElementById("ss-more"), rest = document.getElementById("ss-rest");
+    var show = btn.textContent;
+    function set(open) {
+      rest.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? "Hide the sites with no figure" : show;
+    }
+    btn.hidden = false;
+    set(false);
+    btn.addEventListener("click", function () { set(rest.hidden); });
+  })();
+</script>
+{% endif %}
 {% endif %}

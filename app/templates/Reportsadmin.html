@@ -61,10 +61,10 @@
 <div class="um-table-card">
   {% if reports %}
   <div class="um-scroll-wrap table-freeze-wrap" id="reports-scroll">
-    <table class="um-table um-scroll-table" id="reports-table" data-freeze="2">
+    <table class="um-table um-stack um-stack-lines um-scroll-table" id="reports-table" data-freeze="2">
       <thead>
         <tr>
-          <th class="col-opt">#</th>
+          <th>#</th>
           <th>Officer</th>
           <th>Site</th>
           <th class="col-opt">Monitored</th>
@@ -85,8 +85,8 @@
         {{ date_head(dh, r.submitted_at, 11) }}
         {% set flagged = r.photos | selectattr('flags') | list | length %}
         <tr data-search="{{ ((r.officer.username if r.officer else '') ~ ' ' ~ (r.site.site_name if r.site else '') ~ ' ' ~ (r.site.location.barangay if r.site and r.site.location else '') ~ ' ' ~ (r.site.location.municipality if r.site and r.site.location else '') ~ ' ' ~ r.approval_status)|lower|e }}">
-          <td class="num-cell col-opt">{{ r.report_id }}</td>
-          <td>
+          <td data-label="Report" class="num-cell stack-id">{{ r.report_id }}</td>
+          <td data-label="Officer">
             {% if r.officer %}
               <div class="sites-name-cell">{{ r.officer.username }}</div>
               <div class="text-secondary small">{{ user_role_label(r.officer) }}</div>
@@ -94,7 +94,7 @@
               <span class="text-secondary">&mdash;</span>
             {% endif %}
           </td>
-          <td>
+          <td data-label="Site">
             {% if r.site %}
               <div class="sites-name-cell">{{ r.site.site_name }}</div>
               {% if r.site.location %}
@@ -106,32 +106,32 @@
               <span class="text-secondary">&mdash;</span>
             {% endif %}
           </td>
-          <td class="col-opt">
+          <td data-label="Monitored" class="col-opt">
             {{ r.monitoring_date.strftime('%Y-%m-%d') }}
             {# the visit date has no time; this is when the report arrived #}
             <div class="text-secondary small">Sent {{ r.submitted_at|time_ph }}</div>
           </td>
-          <td class="num-cell col-opt">{{ r.plots_recorded or '—' }}</td>
-          <td class="num-cell sites-fw-semibold {% if r.survival_rate is none %}text-secondary{% elif r.survival_rate >= 85 %}text-success{% else %}text-danger{% endif %}"
+          <td data-label="Plots" class="num-cell col-opt">{{ r.plots_recorded or '—' }}</td>
+          <td data-label="Survival" class="num-cell sites-fw-semibold {% if r.survival_rate is none %}text-secondary{% elif r.survival_rate >= 85 %}text-success{% else %}text-danger{% endif %}"
               {% if r.survival_rate is none %}title="No seedlings actually planted on record for this site"{% endif %}>
             {{ r.survival_rate|survival }}
           </td>
-          <td class="num-cell col-opt">{% if r.sampling_intensity is not none %}{{ r.sampling_intensity }}%{% else %}&mdash;{% endif %}</td>
-          <td class="num-cell col-opt">{{ r.photos | length }}</td>
-          <td>
+          <td data-label="Intensity" class="num-cell col-opt">{% if r.sampling_intensity is not none %}{{ r.sampling_intensity }}%{% else %}&mdash;{% endif %}</td>
+          <td data-label="Photos" class="num-cell col-opt">{{ r.photos | length }}</td>
+          <td data-label="Flags">
             {% if flagged %}
               <span class="rep-badge-flag">{{ flagged }} flagged</span>
             {% else %}
               <span class="text-secondary small">none</span>
             {% endif %}
           </td>
-          <td>
+          <td data-label="Status">
             <span class="um-status st-{{ r.approval_status|lower }}">{{ r.approval_status }}</span>
             {% if r.reviewer %}
               <div class="text-secondary small">by {{ r.reviewer.username }}</div>
             {% endif %}
           </td>
-          <td>
+          <td data-label="">
             <a href="{{ url_for('admin.review_report_detail', report_id=r.report_id) }}" class="um-btn-row">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
               Review

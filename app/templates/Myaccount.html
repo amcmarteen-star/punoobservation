@@ -381,10 +381,13 @@
 
 {% if not my_org and user.role == 'normal_user' %}
 <div class="um-panel" id="organization">
-  <div class="um-panel-head"><h3>Organization</h3></div>
-  <div style="padding: 1.25rem;">
-    <p>You are not in an organization.</p>
-    <p class="mb-0"><a href="{{ url_for('organization.no_org') }}">Join or register an organization</a></p>
+  <div class="um-panel-head">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>
+    <h3>Organization</h3>
+  </div>
+  <div>
+    <p class="dash-note" style="margin: 0;">You are not in an organization.</p>
+    <p class="dash-foot"><a href="{{ url_for('organization.no_org') }}">Join or register an organization</a></p>
   </div>
 </div>
 {% endif %}
@@ -392,10 +395,12 @@
 <!-- ============ BARANGAY ============ -->
 <div class="um-panel" id="barangay">
   <div class="um-panel-head">
+    {% from 'partials/_dash_icon.html' import icon %}
+    {{ icon('pin') }}
     <h3>Your barangay</h3>
   </div>
-  <div style="padding: 1.25rem;">
-    <p>Your barangay decides which species and sites your dashboard shows.
+  <div>
+    <p class="dash-note" style="margin: 0 0 1rem;">Your barangay decides which species and sites your dashboard shows.
       {% if current_barangay %}
       Now: <strong>{{ current_barangay.barangay }}, {{ current_barangay.municipality }}</strong>.
       {% else %}
@@ -417,10 +422,11 @@
 <!-- ============ PROFILE: optional, prefills request contacts ============ -->
 <div class="um-panel" id="profile">
   <div class="um-panel-head">
+    {{ icon('user') }}
     <h3>Your details</h3>
   </div>
-  <div style="padding: 1.25rem;">
-    <p>Optional. They fill in the contact fields when you make a request.</p>
+  <div>
+    <p class="dash-note" style="margin: 0 0 1rem;">Optional. They fill in the contact fields when you make a request.</p>
     <form method="POST" action="{{ url_for('dashboard.set_profile') }}"
           style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end;">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

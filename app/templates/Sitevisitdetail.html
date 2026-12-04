@@ -89,7 +89,7 @@
   <p class="mb-2">
     Captured <strong>{{ visit.captured_area_ha }} ha</strong> from the corner photos,
     against a planned {{ site.area_size_ha }} ha
-    {% if visit.area_difference_pct is not none %}({{ visit.area_difference_pct }}% difference){% endif %}.
+    {%- if visit.area_difference_pct is not none %} ({{ visit.area_difference_pct }}% difference){% endif %}.
     {% if visit.publication_status != 'Not Applicable' %}
       Publication: <strong>{{ visit.publication_status }}</strong>.
     {% endif %}
@@ -149,8 +149,8 @@
   {% set revisit = visit.status == 'Revisit requested' %}
   <div class="um-alert {{ 'um-alert-success' if visit.status == 'Approved' else ('um-alert-warning' if revisit else 'um-alert-danger') }} mb-0">
     <strong>{{ visit.status }}</strong>
-    {% if visit.reviewer %}by {{ visit.reviewer.username }}{% endif %}
-    {% if visit.date_reviewed %}on {{ visit.date_reviewed|datetime_ph }}{% endif %}.
+    {%- if visit.reviewer %} by {{ visit.reviewer.username }}{% endif %}
+    {%- if visit.date_reviewed %} on {{ visit.date_reviewed|datetime_ph }}{% endif %}.
     {% if visit.review_note %}<br>{{ 'Reason' if revisit else 'Note' }}: {{ visit.review_note }}{% endif %}
     {% if revisit and site.site_status != 'Not Suitable' %}<br>The visit stays on record; the officer records a new one.{% endif %}
     {% if visit.suggestion_note %}

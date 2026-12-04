@@ -9,47 +9,9 @@
    every value also has a text label, so colour is never the only signal. #}
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
-<style>
-  .cd-story { font-size: 1.1rem; line-height: 1.6; margin: 0.25rem 0 1rem; max-width: 70rem; }
-  .cd-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 0.5rem; }
-  .cd-action { display: inline-flex; align-items: baseline; gap: 0.4rem;
-               padding: 0.6rem 0.9rem; border-radius: 0.6rem; background: rgba(0,0,0,0.035);
-               text-decoration: none; color: inherit; }
-  .cd-action strong { font-size: 1.25rem; }
-  .cd-action.has-work strong { color: #c2410c; }
-  .cd-action:hover { background: rgba(0,0,0,0.07); }
-  .cd-action:focus-visible { outline: 3px solid #4f7a5c; outline-offset: 2px; }
-  .cd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
-  .cd-chart, .cd-table-card { padding: 1.1rem 1.2rem; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.8rem;
-              background: var(--surface-1, #fff); min-width: 0; }
-  .cd-chart.cd-wide, .cd-table-card { grid-column: 1 / -1; }
-  .cd-chart h3, .cd-table-card h3 { font-size: 1rem; font-weight: 700; margin: 0 0 0.75rem; }
-  .cd-empty { opacity: 0.75; margin: 0; }
-  .cd-box { position: relative; height: 260px; }
-  .cd-gauge-label { text-align: center; margin-top: -2.5rem; font-size: 1.6rem; font-weight: 700; }
-  .cd-gauge-sub { text-align: center; opacity: 0.75; }
-  .cd-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.82rem; margin-top: 0.5rem; }
-  .cd-key span::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem;
-                         border-radius: 0.2rem; margin-right: 0.35rem; vertical-align: -0.1rem;
-                         background: var(--swatch); }
-  .cd-toggle { display: inline-flex; gap: 0.25rem; margin-bottom: 0.5rem; }
-  .cd-toggle button { border: 1px solid rgba(0,0,0,0.15); background: none; border-radius: 0.4rem;
-                      padding: 0.3rem 0.7rem; cursor: pointer; }
-  .cd-toggle button[aria-pressed="true"] { background: rgba(0,0,0,0.08); font-weight: 600; }
-  #cd-map { height: 320px; border-radius: 0.5rem; }
-  .cd-next li { margin-bottom: 0.4rem; }
-  .cd-table-wrap { overflow-x: auto; }
-  .cd-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  .cd-table th, .cd-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(0,0,0,0.08);
-                               text-align: left; vertical-align: top; }
-  .cd-table th { font-weight: 600; opacity: 0.8; }
-  .cd-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cd-table .is-far { color: #c2410c; font-weight: 700; }
-  .cd-far { display: block; font-size: 0.75rem; font-weight: 600; }
-  @media (max-width: 900px) { .cd-grid { grid-template-columns: 1fr; } }
-</style>
 {% endblock %}
 {% block content %}
+{% from 'partials/_dash_icon.html' import icon %}
 
 <div class="page-header page-header-row">
   <div>
@@ -64,15 +26,21 @@
 <div class="cd-actions" aria-label="Waiting for action">
   <a class="cd-action {{ 'has-work' if waiting.requests else '' }}"
      href="{{ url_for('admin.review_requests') if is_cenro else url_for('admin.provincial_overview') }}">
-    <strong>{{ waiting.requests }}</strong> {{ 'request' if waiting.requests == 1 else 'requests' }} waiting
+    <span class="dash-row-icon">{{ icon('request') }}</span>
+    <span><strong>{{ waiting.requests }}</strong> {{ 'request' if waiting.requests == 1 else 'requests' }} waiting</span>
+    <span class="cd-action-go">{{ icon('arrow') }}</span>
   </a>
   <a class="cd-action {{ 'has-work' if waiting.reports else '' }}"
      href="{{ url_for('admin.review_reports') if is_cenro else url_for('admin.provincial_overview') }}">
-    <strong>{{ waiting.reports }}</strong> {{ 'report' if waiting.reports == 1 else 'reports' }} waiting
+    <span class="dash-row-icon">{{ icon('report') }}</span>
+    <span><strong>{{ waiting.reports }}</strong> {{ 'report' if waiting.reports == 1 else 'reports' }} waiting</span>
+    <span class="cd-action-go">{{ icon('arrow') }}</span>
   </a>
   <a class="cd-action {{ 'has-work' if waiting.boundaries else '' }}"
      href="{{ url_for('admin.publications') if is_provincial else url_for('visits.index') }}">
-    <strong>{{ waiting.boundaries }}</strong> {{ 'boundary' if waiting.boundaries == 1 else 'boundaries' }} waiting to publish
+    <span class="dash-row-icon">{{ icon('map') }}</span>
+    <span><strong>{{ waiting.boundaries }}</strong> {{ 'boundary' if waiting.boundaries == 1 else 'boundaries' }} waiting to publish</span>
+    <span class="cd-action-go">{{ icon('arrow') }}</span>
   </a>
 </div>
 
@@ -103,14 +71,16 @@
   </section>
 
   {# 2. against target: survival gauge #}
-  <section class="cd-chart" aria-labelledby="cd-gauge-title">
+  <section class="cd-chart cd-gauge-card" aria-labelledby="cd-gauge-title">
     <h3 id="cd-gauge-title">{{ c.gauge_title }}</h3>
     {% if c.survival is not none %}
-      <div class="cd-box" style="height: 200px;"><canvas id="cd-gauge" role="img"
+      <div class="cd-gauge-body">
+      <div class="cd-box cd-gauge-box"><canvas id="cd-gauge" role="img"
            aria-label="Survival {{ c.survival_text }} percent against a target of {{ '%.0f'|format(c.target) }}"></canvas></div>
       <div class="cd-gauge-label">{{ c.survival_text }}%</div>
       <div class="cd-gauge-sub">
         {% if c.survival < c.target %}Below{% else %}Meets{% endif %} the {{ '%.0f'|format(c.target) }}% target
+      </div>
       </div>
     {% else %}
       <p class="cd-empty">No monitoring reports yet, so there is no survival figure.</p>
@@ -154,7 +124,7 @@
       </div>
       <div id="cd-map" role="img" aria-label="Map of municipalities"></div>
       <div class="cd-key" id="cd-map-key"></div>
-      <p style="margin: 0.5rem 0 0;"><a href="{{ url_for('dashboard.gis_map') }}">Open the full GIS map</a></p>
+      <p class="dash-foot"><a href="{{ url_for('dashboard.gis_map') }}">Open the full GIS map</a></p>
     {% else %}
       <p class="cd-empty">No municipalities with sites yet.</p>
     {% endif %}
@@ -176,13 +146,14 @@
   <section class="cd-chart" aria-labelledby="cd-next-title">
     <h3 id="cd-next-title">{{ c.next_title }}</h3>
     {% if c.next_list %}
-      <ol class="cd-next">
+      <ol class="dash-rows">
         {% for b in c.next_list %}
-        <li><strong>{{ b.barangay }}</strong>, {{ b.municipality }}
-          <span class="text-secondary">&middot; best species: {{ b.top_species }}</span></li>
+        <li class="dash-row"><span class="dash-rank" aria-hidden="true">{{ loop.index }}</span>
+          <span class="dash-row-text"><strong>{{ b.barangay }}</strong>, {{ b.municipality }}
+          <span class="dash-row-sub">Best species: {{ b.top_species }}</span></span></li>
         {% endfor %}
       </ol>
-      <p style="margin: 0;"><a href="{{ url_for('dashboard.recommendations') }}">Open Species Recommendation</a></p>
+      <p class="dash-foot"><a href="{{ url_for('dashboard.recommendations') }}">Open Species Recommendation</a></p>
     {% else %}
       <p class="cd-empty">No suitable barangays without a site were found.</p>
     {% endif %}
@@ -194,7 +165,7 @@
   <section class="cd-table-card cd-wide" id="cd-delivery" tabindex="-1" aria-labelledby="cd-delivery-title">
     <h3 id="cd-delivery-title">{{ ds.title }}</h3>
     {% if ds.rows %}
-    <div class="cd-table-wrap">
+    <div class="cd-table-wrap" tabindex="0" role="region" aria-labelledby="cd-delivery-title">
       <table class="cd-table">
         <thead><tr><th scope="col">Site</th><th scope="col" class="num">Contracted</th>
           <th scope="col" class="num">Planted</th><th scope="col" class="num">Delivery</th>
@@ -229,6 +200,7 @@
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dash-theme.js', v=asset_v) }}"></script>
 <script>
   (function () {
     var CD = {{ {
@@ -242,7 +214,8 @@
       "districts": districts
     }|tojson }};
 
-    var ORANGE = "#ea580c", GREEN = "#7fa88a", GREY = "#c4c4c4", PALE = "#eef0ee";
+    var ORANGE = "#ea580c", GREEN = "#7fa88a", GREY = "#c4c4c4";
+    function token(name) { return function () { return dashToken(name); }; }
 
     function rowColour(m) {
       if (!m.judged) return GREY;
@@ -267,7 +240,7 @@
         data: {
           labels: CD.years.map(function (y) { return y.label; }),
           datasets: [{ label: "Hectares", data: CD.years.map(function (y) { return y.area; }),
-                       borderColor: "#4f7a5c", backgroundColor: "#4f7a5c",
+                       borderColor: token("--chart-main"), backgroundColor: token("--chart-main"),
                        borderWidth: 2, tension: 0, fill: false,
                        pointRadius: 4, pointHoverRadius: 6,
                        segment: { borderDash: function (ctx) {
@@ -288,10 +261,29 @@
         type: "doughnut",
         data: { labels: ["Survival", "Gap"],
                 datasets: [{ data: [s, 100 - s], borderWidth: 0,
-                             backgroundColor: [s < CD.target ? ORANGE : GREEN, PALE] }] },
+                             backgroundColor: function (ctx) {
+                               if (ctx.dataIndex === 1) return dashToken("--surface-3");
+                               return s < CD.target ? ORANGE : GREEN;
+                             } }] },
         options: { responsive: true, maintainAspectRatio: false, rotation: -90,
                    circumference: 180, cutout: "72%",
-                   plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+                   plugins: { legend: { display: false }, tooltip: { enabled: false } } },
+        plugins: [{
+          // where the target is on the arc
+          id: "gaugeTarget",
+          afterDatasetsDraw: function (chart) {
+            var arc = chart.getDatasetMeta(0).data[0], ctx = chart.ctx;
+            if (!arc) return;
+            var a = Math.PI * (1 + CD.target / 100), cos = Math.cos(a), sin = Math.sin(a);
+            ctx.save();
+            ctx.strokeStyle = dashToken("--text-heading"); ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(arc.x + cos * (arc.innerRadius - 5), arc.y + sin * (arc.innerRadius - 5));
+            ctx.lineTo(arc.x + cos * arc.outerRadius, arc.y + sin * arc.outerRadius);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }]
       });
     }
 
@@ -302,9 +294,10 @@
         var x = chart.scales.x.getPixelForValue(CD.target);
         var area = chart.chartArea, ctx = chart.ctx;
         ctx.save();
-        ctx.strokeStyle = "#111"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+        ctx.strokeStyle = dashToken("--text-heading"); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
-        ctx.setLineDash([]); ctx.fillStyle = "#111"; ctx.font = "12px sans-serif";
+        ctx.setLineDash([]); ctx.fillStyle = dashToken("--text-heading");
+        ctx.font = "600 12px " + Chart.defaults.font.family;
         ctx.fillText(CD.target + "% target", x + 4, area.top + 12);
         ctx.restore();
       }
@@ -321,7 +314,8 @@
             return m.municipality + " (" + sites(m.sites) + ")" + tag;
           }),
           datasets: [{ data: CD.ranked.map(function (m) { return m.survival || 0; }),
-                       backgroundColor: CD.ranked.map(rowColour) }]
+                       backgroundColor: CD.ranked.map(rowColour),
+                       borderRadius: 4, maxBarThickness: 26 }]
         },
         options: {
           indexAxis: "y", responsive: true, maintainAspectRatio: false,

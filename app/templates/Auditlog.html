@@ -7,14 +7,14 @@
 <style>
   /* Summary tiles: all-time totals, each one a shortcut to its filter. */
   .al-tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11.875rem, 1fr));
+    display: flex; flex-wrap: wrap;
     gap: .75rem;
     margin: 1rem 0 1.1rem;
   }
   .al-tile {
+    flex: 1 1 12rem; max-width: 16rem; box-sizing: border-box;
     display: flex; align-items: center; gap: .85rem;
-    padding: .9rem 1.1rem;
+    padding: 1.1rem 1.2rem;
     background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px;
     text-decoration: none; color: inherit;
     transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
@@ -66,20 +66,20 @@
   }
   .al-shown strong { color: var(--text-heading); }
 
-  /* search sits first and takes the spare width */
-  .al-search { flex: 1 1 16rem; }
+  /* search sits first, wide enough for its hint and no wider */
+  .al-search { flex: 0 1 30rem; }
   .al-search .um-search-wrap { min-width: 0; max-width: none; }
   .al-search .um-search-input { min-height: 38px; }
   .al-nomatch td { text-align: center; padding: 2rem 1rem; color: var(--text-2); }
 
   @media (max-width: 640px) {
     /* three small tiles in a row instead of three tall cards stacked */
-    .al-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-    .al-tile { padding: .7rem .75rem; }
+    .al-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    .al-tile { max-width: none; padding: .7rem .75rem; }
     .al-tile-icon { display: none; }
     .al-tile-num { font-size: 1.15rem; }
     .al-tile-label { font-size: .72rem; }
-    .al-field { flex: 1 1 100%; }
+    .al-field { flex: 1 1 100%; width: 100%; }
     .al-filters .notif-filter-select { width: 100%; min-width: 0; }
     .al-shown { margin-left: 0; padding-bottom: 0; }
   }
@@ -91,7 +91,7 @@
   .act-login          { background:var(--info-bg); color:var(--info-strong); }
   .act-login_failed   { background:var(--danger-bg); color:var(--danger-strong); }
   .act-logout         { background:var(--surface-3); color:var(--text-body); }
-  .act-create_user    { background:var(--ok-bg); color:#15803d; }
+  .act-create_user    { background:var(--ok-bg); color:var(--brand-text); }
   .act-delete_user    { background:var(--danger-bg); color:var(--danger-strong); }
   .act-import_dataset { background:var(--warn-bg); color:var(--warn-strong); }
   .act-publish_boundary { background:var(--blue-bg); color:var(--blue-text); }
@@ -101,7 +101,7 @@
   .act-submit_request { background:var(--ok-bg); color:var(--ok-text); }
   .act-cancel_request { background:var(--danger-bg); color:var(--danger-text); }
 
-  .al-role { font-size:.7rem; color:var(--text-3); }
+  .al-role { font-size:.75rem; color:var(--text-2); }
   .al-ip { font-family:monospace; font-size:.72rem; color:var(--text-3); }
   .al-detail { max-width: 28rem; white-space: normal; }
   .al-empty { text-align:center; padding:3rem 1rem; color:var(--text-2); }

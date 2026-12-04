@@ -4,8 +4,10 @@
 {% set active_page = 'dashboard' %}
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% include 'partials/_status_pill_styles.html' %}
 {% endblock %}
 {% block content %}
+{% from 'partials/_dash_icon.html' import icon %}
 
 <div class="page-header page-header-row">
   <div>
@@ -14,116 +16,178 @@
   </div>
 </div>
 
-{# ---- action queue: what needs you today ---- #}
+{# The page answers three questions in order: how are the sites doing, what
+   was contracted and where, what comes next. Headline and titles state the
+   finding (leader_findings in services/dashboard_data.py). #}
+{% set f = d.findings %}
+<div class="dash-top">
+{# ---- action queue: what needs you today. First in the page, so first on a
+   phone; beside the headline on a wide screen. ---- #}
+{% set waiting = d.queue.waiting_members %}
+{% set reviews = d.queue.requests %}
 <div class="um-panel" id="dash-queue">
-  <div class="um-panel-head"><h3>Needs your action</h3></div>
-  <div style="padding: 1.25rem;">
-    {% set waiting = d.queue.waiting_members %}
-    {% set reviews = d.queue.requests %}
-    {% if not waiting and not reviews %}
-      <p>Nothing is waiting for you.</p>
-    {% endif %}
-    {% if waiting %}
-      <p><strong>{{ waiting|length }}</strong> {{ 'person is' if waiting|length == 1 else 'people are' }} waiting to join.
-        <a href="{{ url_for('organization.members_page') }}">Review them</a></p>
-    {% endif %}
-    {% if reviews %}
-      <p><strong>{{ reviews|length }}</strong> site {{ 'request' if reviews|length == 1 else 'requests' }} to review.
-        <a href="{{ url_for('organization.members_page') }}">Review them</a></p>
-      <ul>
-        {% for r in reviews %}
-        <li>{{ r.request_type }}{% if r.location %} in {{ r.location.barangay }}{% endif %}
-          &middot; sent by {{ r.requester.username if r.requester else 'unknown' }}
-          &middot; <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}"
-                      aria-label="Review the request from {{ r.requester.username if r.requester else 'unknown' }}">Review</a></li>
-        {% endfor %}
-      </ul>
-    {% endif %}
+  <div class="um-panel-head">{{ icon('request') }}<h3>Needs your action</h3>
+    {% if waiting or reviews %}<span class="dash-panel-count is-work" aria-hidden="true">{{ waiting|length + reviews|length }}</span>{% endif %}
   </div>
+  {% if not waiting and not reviews %}
+  <p class="dash-empty">{{ icon('check') }}<span>Nothing is waiting for you.</span></p>
+  {% else %}
+  <ul class="dash-rows">
+    {% if waiting %}
+    <li class="dash-row">
+      <span class="dash-row-icon is-work">{{ icon('users') }}</span>
+      <div class="dash-row-text">
+        <p><strong>{{ waiting|length }}</strong> {{ 'person is' if waiting|length == 1 else 'people are' }} waiting to join.</p>
+        <span class="dash-row-sub">{{ waiting[:3]|map(attribute='username')|join(', ') }}{% if waiting|length > 3 %} and {{ waiting|length - 3 }} more{% endif %}</span>
+      </div>
+      <a class="um-btn-ghost" href="{{ url_for('organization.members_page') }}" aria-label="Review the people waiting to join">Review</a>
+    </li>
+    {% endif %}
+    {% for r in reviews %}
+    <li class="dash-row">
+      <span class="dash-row-icon is-work">{{ icon('request') }}</span>
+      <div class="dash-row-text">
+        <p><strong>{{ r.request_type }}</strong>{% if r.location %} in {{ r.location.barangay }}{% endif %}</p>
+        <span class="dash-row-sub">Site request to review, sent by {{ r.requester.username if r.requester else 'unknown' }}</span>
+      </div>
+      <a class="um-btn-ghost" href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}"
+         aria-label="Review the request from {{ r.requester.username if r.requester else 'unknown' }}">Review</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </div>
 
-{% include 'partials/_dash_summary.html' %}
+<section class="dash-message" aria-labelledby="dash-headline">
+  <h3 id="dash-headline">{{ f.headline }}</h3>
+  <p class="dash-message-detail">{{ f.detail }}</p>
+  <p class="dash-story">{{ d.story }}</p>
+</section>
+</div>
+
+{% set tiles = d.kpis %}
+{% include 'partials/_dash_tiles.html' %}
+
+<h3 class="dash-section">How your sites are doing</h3>
+<div class="dash-grid">
 
 {# ---- the organization's figures ---- #}
-<div class="um-panel" id="dash-survival" tabindex="-1">
-  <div class="um-panel-head"><h3>Organization survival against the target</h3></div>
-  <div style="padding: 1.25rem;">
-    {% if d.gauge is none %}
-      <p>No monitoring reports yet, so there is no survival figure to show.</p>
-    {% else %}
-      <div style="position: relative; height: 0.9rem; border-radius: 0.45rem; background: rgba(0,0,0,0.08);">
-        <div style="height: 100%; width: {{ [d.gauge, 100]|min }}%; border-radius: 0.45rem;
-                    background: {{ '#b91c1c' if d.gauge < 85 else '#15803d' }};"></div>
-        <div style="position: absolute; left: 85%; top: -0.25rem; bottom: -0.25rem; width: 2px; background: #111;"
-             title="Target 85%"></div>
+<div class="um-panel dash-wide" id="dash-survival" tabindex="-1">
+  <div class="um-panel-head">{{ icon('pulse') }}<h3>{{ f.survival_title }}</h3></div>
+  {% if d.gauge is none %}
+    <p class="dash-empty">{{ icon('report') }}<span>No monitoring reports yet, so there is no survival figure to show.</span></p>
+  {% else %}
+    {% set below = d.gauge < 85 %}
+    <div class="dash-compare">
+      <div>
+        <p class="dash-compare-title">Average survival</p>
+        <div class="dash-gauge-top">
+          <span class="dash-gauge-value" aria-hidden="true">{{ d.gauge_text }}%</span>
+          <span class="um-status {{ 'st-rejected' if below else 'st-approved' }}">{{ 'Below the target' if below else 'Meets the target' }}</span>
+        </div>
+        <div class="dash-gauge" aria-hidden="true">
+          <div class="dash-gauge-track"><div class="dash-gauge-fill{{ ' is-below' if below else '' }}" style="width: {{ [d.gauge, 100]|min }}%;"></div></div>
+          <div class="dash-gauge-mark" style="left: 85%;"><span>85% target</span></div>
+        </div>
+        <p class="dash-note">{{ d.gauge_text }}% survival. The line marks the 85% target.
+          Only official sites count here.</p>
       </div>
-      <p style="margin-top: 0.5rem;">{{ d.gauge_text }}% survival. The line marks the 85% target.
-        Only official sites count here.</p>
-    {% endif %}
-    {% set survival_rows, survival_note = d.survival_rows, d.survival_note %}
-    {% include 'partials/_site_survival.html' %}
-  </div>
+      <div>
+        <p class="dash-compare-title">Your {{ f.total }} {{ 'site' if f.total == 1 else 'sites' }}, by result</p>
+        <div class="dash-split" aria-hidden="true">
+          {% for n, k in ((f.below, 'below'), (f.meets, 'meets'), (f.missing, 'missing')) if n %}
+          <span class="is-{{ k }}" style="flex-grow: {{ n }}"></span>
+          {% endfor %}
+        </div>
+        <ul class="dash-split-key">
+          <li class="is-below"><strong>{{ f.below }}</strong> below 85%</li>
+          <li class="is-meets"><strong>{{ f.meets }}</strong> {{ 'meets' if f.meets == 1 else 'meet' }} 85%</li>
+          <li class="is-missing"><strong>{{ f.missing }}</strong> with no figure yet</li>
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+  {% set fold_empty = true %}
+  {% set survival_rows, survival_note = d.survival_rows, d.survival_note %}
+  {% include 'partials/_site_survival.html' %}
 </div>
 
-<div class="um-panel" id="dash-years" tabindex="-1">
-  <div class="um-panel-head"><h3>Seedlings contracted per year</h3></div>
-  <div style="padding: 1.25rem;">
-    {% if d.years|length == 1 %}
-      {# One year is a figure, not a chart. #}
-      <p class="dash-figure"><strong>{{ '{:,}'.format(d.years[0].target) }}</strong>
-        seedlings contracted in {{ d.years[0].year }}</p>
-    {% elif d.years %}
-      <div style="position: relative; height: 260px;"><canvas id="years-chart" role="img" aria-label="Seedlings contracted per year"></canvas></div>
-    {% else %}
-      <p>No sites with a planting year yet.</p>
-    {% endif %}
-    {% if d.years_no_year %}
-      {# so this section adds up to the Seedlings tile #}
-      <p class="text-secondary small" style="margin: 0.5rem 0 0;">Plus {{ '{:,}'.format(d.years_no_year) }} seedlings at sites with no contract year.</p>
-    {% endif %}
-  </div>
 </div>
 
-{# ---- the member view below ---- #}
-{% include 'partials/_dash_member_body.html' %}
-
-<div class="um-panel" id="dash-under-review" tabindex="-1">
-  <div class="um-panel-head"><h3>Still under review</h3></div>
-  <div style="padding: 1.25rem;">
-    {% if d.under_review %}
-    <table class="um-table um-stack">
-      <thead>
-        <tr><th>Request</th><th>Barangay</th><th>Site</th><th>Status</th></tr>
-      </thead>
-      <tbody>
-        {% for r in d.under_review %}
-        {% set label = '#' ~ r.request_id ~ ' ' ~ r.request_type %}
-        <tr>
-          <td data-label="Request">{% if r.organization_id == d.org.organization_id %}<a href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td>
-          <td data-label="Barangay">{% if r.location %}{{ r.location.barangay }}, {{ r.location.municipality }}{% else %}—{% endif %}</td>
-          <td data-label="Site">{{ r.created_site.site_name if r.created_site else 'Not made yet' }}</td>
-          <td data-label="Status">{{ r.status|request_label }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <p class="text-secondary small">These are not counted in the figures above.</p>
-    {% else %}
-      <p>Nothing is under review.</p>
-    {% endif %}
-  </div>
+<h3 class="dash-section">What was contracted, and where</h3>
+<div class="dash-grid">
+{# A chart sits beside the map; a single figure would leave a hole there. #}
+{% set beside_years = f.filled_years|length > 1 %}
+<div class="um-panel{{ '' if beside_years else ' dash-wide' }}" id="dash-years" tabindex="-1">
+  <div class="um-panel-head">{{ icon('chart') }}<h3>{{ f.years_title }}</h3></div>
+  {% if f.filled_years|length == 1 %}
+    {# One year is a figure, not a chart. #}
+    <p class="dash-figure"><strong>{{ '{:,}'.format(f.filled_years[0].target) }}</strong>
+      seedlings contracted in {{ f.filled_years[0].year }}</p>
+  {% elif f.filled_years %}
+    <div class="dash-chart"><canvas id="years-chart" role="img" aria-label="Seedlings contracted per year. {% for y in d.years %}{{ y.year }}: {{ '{:,}'.format(y.target) }}. {% endfor %}"></canvas></div>
+  {% else %}
+    <p class="dash-empty">{{ icon('calendar') }}<span>No site has both a contract year and contracted seedlings yet.</span></p>
+  {% endif %}
+  {% if d.years_no_year %}
+    {# so this section adds up to the Seedlings tile #}
+    <p class="dash-note">Plus {{ '{:,}'.format(d.years_no_year) }} seedlings at sites with no contract year.</p>
+  {% endif %}
+  {% if f.bare %}
+    <p class="dash-note">{{ f.bare }} of your {{ f.total }} sites {{ 'has' if f.bare == 1 else 'have' }} no contracted seedlings recorded.</p>
+  {% endif %}
 </div>
 
-<div class="um-panel">
-  <div class="um-panel-head"><h3>Invite link</h3></div>
-  <div style="padding: 1.25rem;">
-    {% if d.invite_url %}
-      <input type="text" readonly value="{{ d.invite_url }}" style="width: 100%;" onclick="this.select()" aria-label="Invite link">
-      <p class="small"><a href="{{ url_for('organization.members_page') }}">Manage the link and members</a></p>
-    {% else %}
-      <p>No invite link yet. It appears once a leader is appointed.</p>
-    {% endif %}
+{% include 'partials/_dash_sites_map.html' %}
+</div>
+
+<h3 class="dash-section">What comes next</h3>
+<div class="dash-grid">
+<div class="um-panel dash-wide" id="dash-under-review" tabindex="-1">
+  <div class="um-panel-head">{{ icon('clock') }}<h3>Still under review</h3>
+    {% if d.under_review %}<span class="dash-panel-count" aria-hidden="true">{{ d.under_review|length }}</span>{% endif %}
   </div>
+  {% if d.under_review %}
+  <div class="dash-table-wrap">
+  <table class="um-table um-stack dash-table">
+    <thead>
+      <tr><th>Request</th><th>Barangay</th><th>Site</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for r in d.under_review %}
+      {% set label = '#' ~ r.request_id ~ ' ' ~ r.request_type %}
+      <tr>
+        <td data-label="Request">{% if r.organization_id == d.org.organization_id %}<a href="{{ url_for('dashboard.request_detail', request_id=r.request_id, **{'from': 'dashboard'}) }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td>
+        <td data-label="Barangay">{% if r.location %}{{ r.location.barangay }}, {{ r.location.municipality }}{% else %}—{% endif %}</td>
+        <td data-label="Site">{{ r.created_site.site_name if r.created_site else 'Not made yet' }}</td>
+        <td data-label="Status"><span class="status-pill status-{{ r.status|lower|replace(' ', '-') }}">{{ r.status|request_label }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="dash-note">These are not counted in the figures above.</p>
+  {% else %}
+    <p class="dash-empty">{{ icon('check') }}<span>Nothing is under review.</span></p>
+  {% endif %}
+</div>
+
+{% set beside_invite = true %}
+{% include 'partials/_dash_next.html' %}
+
+<div class="um-panel{{ ' dash-wide' if d.timeline else '' }}">
+  <div class="um-panel-head">{{ icon('link') }}<h3>Invite link</h3></div>
+  {% if d.invite_url %}
+    <div class="dash-invite">
+      <input type="text" readonly id="dash-invite-link" value="{{ d.invite_url }}" onclick="this.select()" aria-label="Invite link">
+      <button type="button" class="um-btn-add" id="dash-invite-copy">{{ icon('copy') }}<span aria-live="polite">Copy link</span></button>
+    </div>
+    <p class="dash-foot"><a href="{{ url_for('organization.members_page') }}">Manage the link and members</a></p>
+  {% else %}
+    <p class="dash-empty">{{ icon('link') }}<span>No invite link yet. It appears once a leader is appointed.</span></p>
+  {% endif %}
+</div>
+
 </div>
 
 {% endblock %}
@@ -131,6 +195,7 @@
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 {% include 'partials/_dash_map.html' %}
 <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dash-theme.js', v=asset_v) }}"></script>
 <script>
   (function () {
     var el = document.getElementById("years-chart");
@@ -142,12 +207,38 @@
         labels: years.map(function (y) { return String(y.year); }),
         datasets: [
           { label: "Seedlings contracted", data: years.map(function (y) { return y.target; }),
-            backgroundColor: "#4f7a5c" }
+            backgroundColor: function () { return dashToken("--chart-main"); },
+            borderRadius: 6, maxBarThickness: 56 }
         ]
       },
       options: { responsive: true, maintainAspectRatio: false,
                  plugins: { legend: { display: false } },
-                 scales: { y: { beginAtZero: true } } }
+                 scales: { x: { grid: { display: false } },
+                           y: { beginAtZero: true, ticks: { maxTicksLimit: 6 } } } }
+    });
+  })();
+
+  // Copy the invite link. The clipboard API needs https; the fallback does not.
+  (function () {
+    var btn = document.getElementById("dash-invite-copy");
+    var box = document.getElementById("dash-invite-link");
+    if (!btn || !box) return;
+    var label = btn.querySelector("span"), timer;
+    function done() {
+      label.textContent = "Copied";
+      clearTimeout(timer);
+      timer = setTimeout(function () { label.textContent = "Copy link"; }, 2000);
+    }
+    function fallback() {
+      box.select();
+      if (document.execCommand("copy")) done();
+    }
+    btn.addEventListener("click", function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(box.value).then(done, fallback);
+      } else {
+        fallback();
+      }
     });
   })();
 </script>

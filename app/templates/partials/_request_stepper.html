@@ -13,15 +13,15 @@
                   flex-shrink: 0; border: 2px solid currentColor; opacity: 0.5; }
   .req-step.is-done .req-step-dot,
   .req-step.is-approved .req-step-dot { background: currentColor; opacity: 1; }
-  .req-step.is-current .req-step-dot { opacity: 1; box-shadow: 0 0 0 4px rgba(0,0,0,0.08); }
+  .req-step.is-current .req-step-dot { opacity: 1; box-shadow: 0 0 0 4px var(--surface-3); }
   /* the step it is at now */
   .req-step.is-here { margin: 0 -0.6rem; padding: 0.55rem 0.6rem; border-radius: 10px;
                       background: var(--ok-bg, #ecfdf3); outline: 1px solid var(--ok-line, #bbf7d0); }
   .req-step-here { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem;
                    border-radius: 999px; font-size: 0.7rem; font-weight: 700;
-                   background: var(--ok-solid, #16a34a); color: #fff; vertical-align: 0.1rem; }
-  .req-step.is-rejected .req-step-dot { background: #b91c1c; border-color: #b91c1c; opacity: 1; }
-  .req-step.is-skipped, .req-step.is-pending { opacity: 0.55; }
+                   background: var(--brand-solid, #15803d); color: #fff; vertical-align: 0.1rem; }
+  .req-step.is-rejected .req-step-dot { background: var(--danger-solid); border-color: var(--danger-solid); opacity: 1; }
+  .req-step.is-skipped, .req-step.is-pending { opacity: 0.8; }
   .req-step-note { margin: 0.25rem 0 0; font-size: 0.9rem; }
   .req-step-wait { margin-top: 0.25rem; font-weight: 600; }
 </style>

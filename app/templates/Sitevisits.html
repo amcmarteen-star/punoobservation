@@ -32,10 +32,13 @@
   .sv-tag { padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--surface-3); color: var(--text-strong); }
   .sv-tag.is-open { background: var(--warn-bg); color: var(--warn-strong); }
   .sv-assign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-  .sv-set-date { display: flex; align-items: center; gap: 0.4rem; }
+  .sv-set-date { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+  .sv-set-date input { min-height: 2.35rem; padding: 0.35rem 0.65rem; border: 1px solid var(--line); border-radius: 8px;
+                       background: var(--surface-1); color: var(--text-strong); font: inherit; font-size: 0.875rem; }
+  .sv-assign-actions form { margin: 0; }
   .sv-form-foot { display: flex; justify-content: flex-end; margin-top: 1rem; }
   .sv-form-foot .um-btn-confirm { width: auto; flex: none; min-width: 9rem; }
-  .sv-link-danger { background: none; border: none; padding: 0.25rem; color: var(--danger-strong); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .sv-link-danger { background: none; border: none; padding: 0.5rem; color: var(--danger-strong); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
   .sv-link-danger:hover { text-decoration: underline; }
 </style>
 {% endblock %}
@@ -230,7 +233,7 @@
 <div class="um-table-card">
   {% if visits %}
   <div class="um-scroll-wrap">
-    <table class="um-table">
+    <table class="um-table um-stack dash-table">
       <thead>
         <tr>
           <th>Type</th>
@@ -257,7 +260,7 @@
           <td data-label="Planted" class="num-cell">{% if v.seedlings_planted %}{{ "{:,}".format(v.seedlings_planted) }}{% else %}&mdash;{% endif %}</td>
           <td data-label="Status"><span class="um-status st-{{ v.status|lower|replace('revisit requested', 'revisit') }}">{{ v.status }}</span></td>
           <td data-label="Publication">{{ v.publication_status if v.publication_status != 'Not Applicable' else '—' }}</td>
-          <td><a href="{{ url_for('visits.visit_detail', visit_id=v.visit_id) }}" class="um-btn-ghost">View</a></td>
+          <td data-label=""><a href="{{ url_for('visits.visit_detail', visit_id=v.visit_id) }}" class="um-btn-ghost">View</a></td>
         </tr>
         {% endfor %}
       </tbody>

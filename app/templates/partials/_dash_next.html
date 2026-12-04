@@ -1,0 +1,35 @@
+{# The viewer's latest request, and species for their barangay. Sits inside
+   a .dash-grid. Needs `d` from services/dashboard_data.py member_context(). #}
+{% from 'partials/_dash_icon.html' import icon %}
+{% if d.timeline %}
+<div class="um-panel">
+  <div class="um-panel-head">{{ icon('request') }}<h3>Your latest request</h3></div>
+  {% set timeline = d.timeline %}
+  {% include 'partials/_request_stepper.html' %}
+  <p class="dash-foot"><a href="{{ url_for('dashboard.request_detail', request_id=d.request.request_id) }}">Open the request</a></p>
+</div>
+{% endif %}
+
+{# Beside the request or, on the leader's page without one, beside the invite
+   link. Alone in its row it takes the whole width. #}
+<div class="um-panel{{ '' if d.timeline or beside_invite else ' dash-wide' }}">
+  <div class="um-panel-head">{{ icon('leaf') }}<h3>Species that suit your barangay</h3></div>
+  {% if not d.barangay %}
+    <p class="dash-empty">{{ icon('pin') }}<span>Set your barangay in <a href="{{ url_for('dashboard.my_account') }}#barangay">My Account</a> to see species for it.</span></p>
+  {% elif d.species.found and d.species.recommendations %}
+    <ol class="dash-rows">
+      {% for sp in d.species.recommendations %}
+      <li class="dash-row">
+        <span class="dash-rank" aria-hidden="true">{{ loop.index }}</span>
+        <span class="dash-row-text"><strong>{{ sp.specie_name }}</strong>
+          <em class="dash-row-sub">{{ sp.scientific_name }}</em></span>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="dash-foot"><a href="{{ url_for('dashboard.recommendations') }}">See the full list</a></p>
+  {% elif d.species.found %}
+    <p class="dash-empty">{{ icon('leaf') }}<span>{{ d.species.reason }}</span></p>
+  {% else %}
+    <p class="dash-empty">{{ icon('leaf') }}<span>No characteristic data for {{ d.barangay.barangay }} yet.</span></p>
+  {% endif %}
+</div>
